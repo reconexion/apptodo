@@ -50,6 +50,6 @@ flutter:
 flutter_launcher_icons:
   android: "ic_launcher"
   ios: true
-  image_path: "assets/icon/iconer_white.png"
-  adaptive_icon_background: "#E6EDF6"
-  adaptive_icon_foreground: "assets/icon/iconer_white.png"
+  image_path: "assets/icon/glossy.png"
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/icon/glossy_fg.png"
