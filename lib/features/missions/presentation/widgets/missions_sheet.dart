@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/l10n/app_strings.dart';
@@ -6,7 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/gloss.dart';
 import '../pages/mission_editor_page.dart';
 import '../viewmodels/missions_view_model.dart';
-import 'mission_ui.dart';
+import '../../../../core/widgets/ui_kit.dart';
 
 /// Lista de misiones, desde abajo. Tocar una la edita.
 Future<void> showMissionsSheet(BuildContext context) {
@@ -18,8 +19,48 @@ Future<void> showMissionsSheet(BuildContext context) {
   );
 }
 
-class MissionsSheet extends StatelessWidget {
+class MissionsSheet extends StatefulWidget {
   const MissionsSheet({super.key});
+
+  @override
+  State<MissionsSheet> createState() => _MissionsSheetState();
+}
+
+class _MissionsSheetState extends State<MissionsSheet> {
+  String _message = '';
+  bool _error = false;
+
+  void _say(String text, {bool error = false}) {
+    if (!mounted) return;
+    setState(() {
+      _message = text;
+      _error = error;
+    });
+  }
+
+  Future<void> _export() async {
+    final t = context.t;
+    final text = context.read<MissionsViewModel>().exportMissions();
+    await Clipboard.setData(ClipboardData(text: text));
+    _say(t.t('msg_missions_copied'));
+  }
+
+  Future<void> _import() async {
+    final t = context.t;
+    final vm = context.read<MissionsViewModel>();
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    try {
+      final r = await vm.import(data?.text ?? '', missionsOnly: true);
+      _say(
+        t.t('msg_missions_imported', {
+          'missions': r.missions,
+          'added': r.added,
+        }),
+      );
+    } on FormatException {
+      _say(t.t('msg_no_missions_text'), error: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,93 +74,59 @@ class MissionsSheet extends StatelessWidget {
         return b.ratio.compareTo(a.ratio);
       });
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        border: Border(
-          top: BorderSide(color: c.edge),
-          left: BorderSide(color: c.edge),
-          right: BorderSide(color: c.edge),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [c.panelLight, c.panelDark],
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+    return UiSheet(
+      title: t.t('missions_entry'),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        children: [
+          UiButton(
+            label: t.t('missions_new'),
+            icon: Icons.add_rounded,
+            onTap: () => openMissionEditor(context),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          const SizedBox(height: 16),
+          if (list.isEmpty) _Empty(),
+          for (final p in list) ...[
+            _MissionCard(
+              progress: p,
+              onTap: () => openMissionEditor(context, missionId: p.mission.id),
+            ),
+            const SizedBox(height: 12),
+          ],
+          const SizedBox(height: 8),
+          Row(
             children: [
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.edge,
-                    borderRadius: BorderRadius.circular(2),
+              if (list.isNotEmpty) ...[
+                Expanded(
+                  child: UiButton(
+                    secondary: true,
+                    label: t.t('missions_export'),
+                    icon: Icons.copy_rounded,
+                    onTap: _export,
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 8, 6),
-                child: Row(
-                  children: [
-                    Icon(Icons.flag_rounded, size: 18, color: c.engrave),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        t.t('missions_title'),
-                        style: missionLabel(c),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(Icons.close, color: c.inkDim),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: UiButton(
+                  secondary: true,
+                  label: t.t('missions_import'),
+                  icon: Icons.content_paste_rounded,
+                  onTap: _import,
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: MissionButton(
-                  label: t.t('missions_new'),
-                  icon: Icons.add_rounded,
-                  onTap: () => openMissionEditor(context),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: list.isEmpty
-                    ? _Empty()
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) => missionEntrance(
-                          context,
-                          i,
-                          _MissionCard(
-                            progress: list[i],
-                            onTap: () => openMissionEditor(
-                              context,
-                              missionId: list[i].mission.id,
-                            ),
-                          ),
-                        ),
-                      ),
               ),
             ],
           ),
-        ),
+          if (_message.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              _message,
+              textAlign: TextAlign.center,
+              style: uiText(c, 18, color: _error ? c.danger : c.inkDim),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -132,8 +139,8 @@ class _Empty extends StatelessWidget {
     final t = context.t;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-      child: MissionPanel(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: UiPanel(
         padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 18),
         child: Column(
           children: [
@@ -142,13 +149,13 @@ class _Empty extends StatelessWidget {
             Text(
               t.t('missions_empty_title'),
               textAlign: TextAlign.center,
-              style: missionText(c, 20, color: c.inkDim),
+              style: uiText(c, 20, color: c.inkDim),
             ),
             const SizedBox(height: 4),
             Text(
               t.t('missions_empty_subtitle'),
               textAlign: TextAlign.center,
-              style: missionText(c, 16, color: c.inkFaint),
+              style: uiText(c, 16, color: c.inkFaint),
             ),
           ],
         ),
@@ -170,7 +177,7 @@ class _MissionCard extends StatelessWidget {
     final m = progress.mission;
     final done = progress.complete;
 
-    final card = MissionPanel(
+    final card = UiPanel(
       highlight: done,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +194,7 @@ class _MissionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(m.title, style: missionText(c, 21))),
+              Expanded(child: Text(m.title, style: uiText(c, 21))),
               if (done) ...[
                 const SizedBox(width: 8),
                 Container(
@@ -221,18 +228,18 @@ class _MissionCard extends StatelessWidget {
               m.description,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: missionText(c, 16, color: c.inkDim),
+              style: uiText(c, 16, color: c.inkDim),
             ),
           ],
           const SizedBox(height: 10),
-          MissionMeter(ratio: progress.ratio),
+          UiMeter(ratio: progress.ratio),
           const SizedBox(height: 6),
           Text(
             t.t('mission_progress', {
               'done': progress.done,
               'total': progress.total,
             }),
-            style: missionText(c, 15, color: c.inkFaint),
+            style: uiText(c, 15, color: c.inkFaint),
           ),
         ],
       ),

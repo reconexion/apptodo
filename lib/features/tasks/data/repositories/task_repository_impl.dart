@@ -2,6 +2,8 @@ import '../../domain/entities/task.dart';
 import '../../domain/entities/task_snapshot.dart';
 import '../../domain/entities/task_tab.dart';
 import '../../domain/repositories/task_repository.dart';
+import '../../domain/services/tab_colors.dart';
+import '../../domain/services/task_identity.dart';
 import '../datasources/task_local_data_source.dart';
 import '../models/task_model.dart';
 import '../models/task_tab_model.dart';
@@ -17,7 +19,7 @@ class TaskRepositoryImpl implements TaskRepository {
   Future<void> _ensureLoaded() async {
     if (_tabsCache != null && _tasksCache != null) return;
 
-    final tabs = await _local.readTabs();
+    final tabs = _withColors(await _local.readTabs());
     // fallbackTabId solo importa para respaldos viejos sin tabId; si no
     // hay pestanas todavia, 0 es un valor seguro (no matchea nada real).
     final fallback = tabs.isEmpty ? 0 : tabs.first.id;
@@ -27,10 +29,27 @@ class TaskRepositoryImpl implements TaskRepository {
     _tasksCache = tasks;
   }
 
+  /// Da un color libre a las categorias que todavia no tienen.
+  List<TaskTabModel> _withColors(List<TaskTabModel> tabs) {
+    final used = {for (final t in tabs) t.color};
+    return [
+      for (final t in tabs)
+        if (t.color != 0)
+          t
+        else
+          () {
+            final color = nextTabColor(used);
+            used.add(color);
+            return t.copyWith(color: color);
+          }(),
+    ];
+  }
+
   Future<TaskSnapshot> _commit(
-    List<TaskTabModel> tabs,
+    List<TaskTabModel> rawTabs,
     List<TaskModel> tasks,
   ) async {
+    final tabs = _withColors(rawTabs);
     _tabsCache = tabs;
     _tasksCache = tasks;
     await _local.write(tabs, tasks);
@@ -55,14 +74,50 @@ class TaskRepositoryImpl implements TaskRepository {
   }
 
   @override
-  Future<TaskSnapshot> addTask(String text, int tabId) async {
+  Future<TaskSnapshot> addTask(String text, Set<int> tabIds) async {
     await _ensureLoaded();
-    if (_tabsCache!.every((t) => t.id != tabId)) return _snapshot;
-    final id = _nextId(_tasksCache!.map((t) => t.id));
+    final valid = tabIds.intersection(_tabsCache!.map((t) => t.id).toSet());
+    final tasks = _tasksCache!;
+    final key = taskKey(text);
+    final at = tasks.indexWhere((t) => taskKey(t.text) == key);
+
+    if (at >= 0) {
+      final t = tasks[at];
+      return _commit(_tabsCache!, [
+        ...tasks.take(at),
+        TaskModel(id: t.id, text: t.text, tabIds: {...t.tabIds, ...valid}),
+        ...tasks.skip(at + 1),
+      ]);
+    }
+
+    final id = _nextId(tasks.map((t) => t.id));
     return _commit(_tabsCache!, [
-      TaskModel(id: id, text: text, tabIds: {tabId}),
-      ..._tasksCache!,
+      TaskModel(id: id, text: text, tabIds: valid),
+      ...tasks,
     ]);
+  }
+
+  @override
+  Future<TaskSnapshot> mergeDuplicates() async {
+    await _ensureLoaded();
+    final targets = duplicateTargets(_tasksCache!);
+    if (targets.isEmpty) return _snapshot;
+
+    final merged = <int, TaskModel>{};
+    for (final t in _tasksCache!) {
+      final id = targets[t.id] ?? t.id;
+      final prev = merged[id];
+      merged[id] = prev == null
+          ? t
+          : TaskModel(
+              id: id,
+              text: prev.text,
+              tabIds: {...prev.tabIds, ...t.tabIds},
+              // Con una copia pendiente, la tarea sigue pendiente.
+              done: prev.done && t.done,
+            );
+    }
+    return _commit(_tabsCache!, merged.values.toList());
   }
 
   @override
@@ -116,7 +171,25 @@ class TaskRepositoryImpl implements TaskRepository {
     await _ensureLoaded();
     return _commit([
       for (final tab in _tabsCache!)
-        if (tab.id == id) TaskTabModel(id: tab.id, name: name) else tab,
+        if (tab.id == id) tab.copyWith(name: name) else tab,
+    ], _tasksCache!);
+  }
+
+  @override
+  Future<TaskSnapshot> setTabFont(int id, String font) async {
+    await _ensureLoaded();
+    return _commit([
+      for (final tab in _tabsCache!)
+        if (tab.id == id) tab.copyWith(font: font) else tab,
+    ], _tasksCache!);
+  }
+
+  @override
+  Future<TaskSnapshot> setTabColor(int id, int color) async {
+    await _ensureLoaded();
+    return _commit([
+      for (final tab in _tabsCache!)
+        if (tab.id == id) tab.copyWith(color: color) else tab,
     ], _tasksCache!);
   }
 
@@ -160,23 +233,47 @@ class TaskRepositoryImpl implements TaskRepository {
     var nextTabId = _nextId(tabs.map((t) => t.id));
     var nextTaskId = _nextId(tasks.map((t) => t.id));
 
-    if (incomingTabs.isEmpty) {
-      // Texto plano sin "## nombre": todo entra a la pestana activa.
-      if (tabs.every((t) => t.id != intoTabId)) return _snapshot;
-      for (final t in incomingTasks) {
+    // Posicion de cada texto ya guardado, para no repetirlo.
+    final indexByKey = <String, int>{};
+    for (var i = 0; i < tasks.length; i++) {
+      indexByKey.putIfAbsent(taskKey(tasks[i].text), () => i);
+    }
+
+    void merge(Task t, Set<int> tabIds) {
+      final key = taskKey(t.text);
+      final at = indexByKey[key];
+      if (at == null) {
+        indexByKey[key] = tasks.length;
         tasks.add(
           TaskModel(
             id: nextTaskId++,
             text: t.text,
-            tabIds: {intoTabId},
+            tabIds: tabIds,
             done: t.done,
           ),
         );
+        return;
+      }
+      final old = tasks[at];
+      tasks[at] = TaskModel(
+        id: old.id,
+        text: old.text,
+        tabIds: {...old.tabIds, ...tabIds},
+        done: old.done,
+      );
+    }
+
+    if (incomingTabs.isEmpty) {
+      // Texto plano sin "## nombre": todo entra a la categoria activa.
+      final target = {if (tabs.any((t) => t.id == intoTabId)) intoTabId};
+      for (final t in incomingTasks) {
+        merge(t, target);
       }
       return _commit(tabs, tasks);
     }
 
     final resolvedTabId = <int, int>{};
+    final usedColors = {for (final t in tabs) t.color};
 
     for (final incoming in incomingTabs) {
       final match = tabs.where(
@@ -186,23 +283,24 @@ class TaskRepositoryImpl implements TaskRepository {
         resolvedTabId[incoming.id] = match.first.id;
       } else {
         final newId = nextTabId++;
-        tabs.add(TaskTabModel(id: newId, name: incoming.name));
+        // El color del respaldo se respeta si nadie mas lo usa.
+        final color = usedColors.add(incoming.color) ? incoming.color : 0;
+        tabs.add(
+          TaskTabModel(
+            id: newId,
+            name: incoming.name,
+            color: color,
+            font: incoming.font,
+          ),
+        );
         resolvedTabId[incoming.id] = newId;
       }
     }
 
     for (final t in incomingTasks) {
-      final targetTabIds = t.tabIds
-          .map((id) => resolvedTabId[id])
-          .whereType<int>()
-          .toSet();
-      tasks.add(
-        TaskModel(
-          id: nextTaskId++,
-          text: t.text,
-          tabIds: targetTabIds,
-          done: t.done,
-        ),
+      merge(
+        t,
+        t.tabIds.map((id) => resolvedTabId[id]).whereType<int>().toSet(),
       );
     }
 

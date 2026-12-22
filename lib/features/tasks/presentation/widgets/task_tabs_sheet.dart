@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_font.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_tab.dart';
 import '../viewmodels/tasks_view_model.dart';
+import 'category_bar.dart';
 
 /// Editor de pestanas ligadas a una tarea. Se abre al mantener presionada.
 /// Cada toque liga o desliga esa pestana de una vez, sin boton de guardar.
@@ -114,7 +117,7 @@ class TaskTabsSheet extends StatelessWidget {
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: vm.tabs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final tab = vm.tabs[index];
                       final linked = task.tabIds.contains(tab.id);
@@ -154,31 +157,31 @@ class _TabOption extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           color: linked ? c.chipActive : c.field,
-          border: Border.all(color: linked ? c.accentDark : c.edge),
+          border: Border.all(color: linked ? Color(tab.color) : c.edge),
         ),
         child: Row(
           children: [
             Icon(
               linked ? Icons.check_box : Icons.check_box_outline_blank,
               size: 20,
-              color: linked ? c.accent : c.inkFaint,
+              color: linked ? Color(tab.color) : c.inkFaint,
             ),
+            const SizedBox(width: 12),
+            CategoryDot(color: tab.color),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 tab.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppFonts.mono,
-                  fontSize: AppFonts.ms(19),
-                  fontWeight: AppFonts.monoWeight,
+                style: uiText(
+                  c,
+                  19,
                   color: linked ? c.ink : c.inkDim,
+                  font: AppFont.byId(tab.font),
                 ),
               ),
             ),

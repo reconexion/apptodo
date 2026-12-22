@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/l10n/app_strings.dart';
+import 'core/l10n/language_controller.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
 import 'features/tasks/presentation/pages/tasks_page.dart';
@@ -52,6 +54,7 @@ class _BootstrapState extends State<_Bootstrap> {
         }
         return MultiProvider(
           providers: [
+            ChangeNotifierProvider.value(value: Injection.settings),
             ChangeNotifierProvider(
               create: (_) => Injection.createThemeController(),
             ),
@@ -73,6 +76,9 @@ class _BootstrapState extends State<_Bootstrap> {
               title: 'Pendientes',
               debugShowCheckedModeBanner: false,
               theme: AppTheme.from(context.palette),
+              localizationsDelegates: [
+                AppStringsDelegate(context.watch<LanguageController>().locale),
+              ],
               // Tope al tamano de letra del sistema: mas alla de 1.3x las
               // piezas de la interfaz ya no caben y se desbordan.
               builder: (context, child) => MediaQuery.withClampedTextScaling(

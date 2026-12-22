@@ -29,3 +29,19 @@ class DeleteTab {
 
   Future<TaskSnapshot> call(int id) => _repository.deleteTab(id);
 }
+
+class SetTabColor {
+  const SetTabColor(this._repository);
+  final TaskRepository _repository;
+
+  Future<TaskSnapshot> call(int id, int color) =>
+      _repository.setTabColor(id, color);
+}
+
+class SetTabFont {
+  const SetTabFont(this._repository);
+  final TaskRepository _repository;
+
+  Future<TaskSnapshot> call(int id, String font) =>
+      _repository.setTabFont(id, font);
+}

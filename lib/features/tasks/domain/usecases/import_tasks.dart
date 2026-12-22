@@ -8,12 +8,17 @@ class ImportTasks {
   final TaskRepository _repository;
   final TaskBackupCodec _codec;
 
-  Future<TaskSnapshot> call(String raw, {required int intoTabId}) {
+  /// [read] es cuantas tareas traia el texto, nuevas o no.
+  Future<({TaskSnapshot snapshot, int read})> call(
+    String raw, {
+    required int intoTabId,
+  }) async {
     final backup = _codec.decode(raw);
-    return _repository.mergeBackup(
+    final snapshot = await _repository.mergeBackup(
       incomingTabs: backup.tabs,
       incomingTasks: backup.tasks,
       intoTabId: intoTabId,
     );
+    return (snapshot: snapshot, read: backup.tasks.length);
   }
 }

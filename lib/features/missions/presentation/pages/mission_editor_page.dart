@@ -8,7 +8,7 @@ import '../../../tasks/domain/entities/task.dart';
 import '../../../tasks/presentation/viewmodels/tasks_view_model.dart';
 import '../../../tasks/presentation/widgets/hold_button.dart';
 import '../viewmodels/missions_view_model.dart';
-import '../widgets/mission_ui.dart';
+import '../../../../core/widgets/ui_kit.dart';
 
 /// Abre el editor. Sin [missionId] crea una mision nueva.
 Future<void> openMissionEditor(BuildContext context, {int? missionId}) {
@@ -154,7 +154,7 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                                     ? 'mission_editor_edit'
                                     : 'mission_editor_new',
                               ),
-                              style: missionLabel(
+                              style: uiLabel(
                                 c,
                               ).copyWith(fontSize: AppFonts.ds(11)),
                             ),
@@ -167,12 +167,9 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
                     sliver: SliverList.list(
                       children: [
-                        Text(
-                          t.t('mission_title_label'),
-                          style: missionLabel(c),
-                        ),
+                        Text(t.t('mission_title_label'), style: uiLabel(c)),
                         const SizedBox(height: 6),
-                        _Field(
+                        UiField(
                           controller: _title,
                           hint: t.t('mission_title_placeholder'),
                           size: 21,
@@ -180,9 +177,9 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                           onChanged: (_) => setState(() => _message = ''),
                         ),
                         const SizedBox(height: 16),
-                        Text(t.t('mission_desc_label'), style: missionLabel(c)),
+                        Text(t.t('mission_desc_label'), style: uiLabel(c)),
                         const SizedBox(height: 6),
-                        _Field(
+                        UiField(
                           controller: _desc,
                           hint: t.t('mission_desc_placeholder'),
                           size: 18,
@@ -195,7 +192,7 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                             Expanded(
                               child: Text(
                                 t.t('mission_tasks_label'),
-                                style: missionLabel(c),
+                                style: uiLabel(c),
                               ),
                             ),
                             AnimatedSwitcher(
@@ -207,16 +204,14 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                                   'count': _selected.length,
                                 }),
                                 key: ValueKey(_selected.length),
-                                style: missionLabel(
-                                  c,
-                                ).copyWith(color: c.accent),
+                                style: uiLabel(c).copyWith(color: c.accent),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         if (tasksVm.tasks.length > 6) ...[
-                          _Field(
+                          UiField(
                             controller: _search,
                             hint: t.t('mission_tasks_search'),
                             size: 17,
@@ -230,7 +225,7 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Text(
                               t.t('mission_no_tasks'),
-                              style: missionText(c, 16, color: c.inkFaint),
+                              style: uiText(c, 16, color: c.inkFaint),
                             ),
                           ),
                       ],
@@ -273,11 +268,11 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                                   child: Text(
                                     _message,
                                     textAlign: TextAlign.center,
-                                    style: missionText(c, 16, color: c.danger),
+                                    style: uiText(c, 16, color: c.danger),
                                   ),
                                 ),
                         ),
-                        MissionButton(
+                        UiButton(
                           label: t.t('mission_save'),
                           icon: Icons.check_rounded,
                           onTap: _save,
@@ -301,69 +296,6 @@ class _MissionEditorPageState extends State<MissionEditorPage> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.controller,
-    required this.hint,
-    required this.size,
-    this.maxLines = 1,
-    this.maxLength,
-    this.icon,
-    this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final double size;
-  final int maxLines;
-  final int? maxLength;
-  final IconData? icon;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.palette;
-    final wii = c.style == UiStyle.wii;
-    final radius = BorderRadius.circular(wii ? 22 : 10);
-    final style = missionText(c, size);
-
-    return TextField(
-      controller: controller,
-      maxLines: maxLines,
-      minLines: 1,
-      maxLength: maxLength,
-      onChanged: onChanged,
-      style: style,
-      cursorColor: c.accent,
-      textCapitalization: TextCapitalization.sentences,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: style.copyWith(color: c.inkFaint),
-        counterText: '',
-        isDense: true,
-        filled: true,
-        fillColor: c.field,
-        prefixIcon: icon == null ? null : Icon(icon, color: c.inkFaint),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 13,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: c.edge, width: wii ? 1.4 : 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(
-            color: wii ? c.accentLight : c.accentDark,
-            width: wii ? 2 : 1,
           ),
         ),
       ),
@@ -429,12 +361,8 @@ class _TaskOption extends StatelessWidget {
                 children: [
                   Text(
                     task.text,
-                    style:
-                        missionText(
-                          c,
-                          18,
-                          color: task.done ? c.inkFaint : c.ink,
-                        ).copyWith(
+                    style: uiText(c, 18, color: task.done ? c.inkFaint : c.ink)
+                        .copyWith(
                           decoration: task.done
                               ? TextDecoration.lineThrough
                               : TextDecoration.none,
@@ -444,9 +372,7 @@ class _TaskOption extends StatelessWidget {
                   if (tabs.isNotEmpty)
                     Text(
                       tabs.join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: missionText(c, 14, color: c.inkFaint),
+                      style: uiText(c, 14, color: c.inkFaint),
                     ),
                 ],
               ),

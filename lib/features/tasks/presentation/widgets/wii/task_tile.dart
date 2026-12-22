@@ -2,14 +2,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../../core/theme/app_font.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../core/widgets/ui_kit.dart';
 import '../../../../../core/theme/gloss.dart';
 import '../../../domain/entities/task.dart';
 import '../../../domain/entities/task_tab.dart';
+import '../category_bar.dart';
 
 /// Tarjeta de tarea en pastilla brillante.
 /// - Casilla de la izquierda (o tocar la tarjeta): marcar como hecha.
-/// - Flecha azul (o mantener presionada): elegir sus pestanas.
+/// - Menu de la derecha (o mantener presionada): elegir sus pestanas.
 /// - Deslizar hacia la izquierda: eliminar.
 class TaskTile extends StatelessWidget {
   const TaskTile({
@@ -48,13 +51,17 @@ class TaskTile extends StatelessWidget {
         duration: const Duration(milliseconds: 300),
         opacity: task.done ? 0.78 : 1,
         child: Gloss(
-          radius: 22,
+          radius: 18,
           top: task.done ? c.tileDoneTop : c.tileTop,
           bottom: task.done ? c.tileDoneBottom : c.tileBottom,
           padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
           child: Row(
             children: [
-              _CheckBox(done: task.done, onTap: onToggle),
+              _CheckBox(
+                done: task.done,
+                onTap: onToggle,
+                color: linked.isEmpty ? null : Color(linked.first.color),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -64,46 +71,19 @@ class TaskTile extends StatelessWidget {
                     _StrikeText(
                       text: task.text,
                       done: task.done,
-                      style: TextStyle(
-                        fontFamily: AppFonts.mono,
-                        fontSize: 18,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
+                      style: uiText(
+                        c,
+                        23,
                         color: task.done ? c.inkFaint : c.ink,
+                        font: linked.isEmpty
+                            ? null
+                            : AppFont.byId(linked.first.font),
                       ),
                       lineColor: c.inkFaint,
                     ),
                     if (showTabChips && linked.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          for (final tab in linked)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                color: c.chipActive,
-                                border: Border.all(
-                                  color: c.accentLight.withValues(alpha: 0.7),
-                                ),
-                              ),
-                              child: Text(
-                                tab.name,
-                                style: TextStyle(
-                                  fontFamily: AppFonts.display,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: c.accentDark,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                      CategoryTags(tabs: linked),
                     ],
                   ],
                 ),
@@ -123,7 +103,7 @@ class TaskTile extends StatelessWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 22),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(c.corner(18)),
           gradient: LinearGradient(
             colors: [
               c.danger.withValues(alpha: 0.2),
@@ -225,7 +205,7 @@ class _StrikePainter extends CustomPainter {
       old.progress != progress || old.text != text || old.color != color;
 }
 
-/// Flecha que se asoma a la derecha al tocarla.
+/// Menu de la tarea; se mueve un poco al tocarlo.
 class _NudgeArrow extends StatefulWidget {
   const _NudgeArrow({required this.onTap});
 
@@ -259,19 +239,14 @@ class _NudgeArrowState extends State<_NudgeArrow>
         widget.onTap();
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, child) => Transform.translate(
             offset: Offset(math.sin(_c.value * math.pi) * 6, 0),
             child: child,
           ),
-          child: Icon(
-            Icons.play_arrow_rounded,
-            size: 30,
-            color: c.accent,
-            shadows: [Shadow(color: c.sheen, offset: const Offset(0, 1))],
-          ),
+          child: Icon(Icons.more_vert_rounded, size: 24, color: c.inkFaint),
         ),
       ),
     );
@@ -281,7 +256,10 @@ class _NudgeArrowState extends State<_NudgeArrow>
 /// Casilla brillante. Al marcarla: rebota, dibuja la palomita y suelta
 /// unas chispitas.
 class _CheckBox extends StatefulWidget {
-  const _CheckBox({required this.done, required this.onTap});
+  const _CheckBox({required this.done, required this.onTap, this.color});
+
+  /// Color de su categoria; sin categoria usa el acento del tema.
+  final Color? color;
 
   final bool done;
   final VoidCallback onTap;
@@ -331,7 +309,8 @@ class _CheckBoxState extends State<_CheckBox> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    const size = 34.0;
+    final color = widget.color ?? c.accent;
+    const size = 30.0;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -347,7 +326,7 @@ class _CheckBoxState extends State<_CheckBox> with TickerProviderStateMixin {
             width: size + 8,
             height: size + 8,
             child: CustomPaint(
-              painter: _BurstPainter(_burst.value, c.accent, c.accentLight),
+              painter: _BurstPainter(_burst.value, color, color),
               child: Center(
                 child: Transform.scale(
                   scale: scale,
@@ -355,36 +334,17 @@ class _CheckBoxState extends State<_CheckBox> with TickerProviderStateMixin {
                     width: size,
                     height: size,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(c.corner(10)),
                       border: Border.all(
-                        color: Color.lerp(c.ledOffBorder, c.accentDark, on)!,
-                        width: 1.4,
+                        color:
+                            widget.color ??
+                            Color.lerp(c.ledOffBorder, c.accentDark, on)!,
+                        width: 2,
                       ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color.lerp(c.fieldDeep, c.accentLight, on)!,
-                          Color.lerp(c.field, c.accent, on)!,
-                          Color.lerp(c.field, c.accentDark, on)!,
-                        ],
-                        stops: const [0.0, 0.55, 1.0],
-                      ),
-                      boxShadow: [
-                        if (on > 0)
-                          BoxShadow(
-                            color: c.glow.withValues(alpha: c.glow.a * on),
-                            blurRadius: 10,
-                          ),
-                        BoxShadow(
-                          color: c.shadow,
-                          blurRadius: 3,
-                          offset: const Offset(0, 1.5),
-                        ),
-                      ],
+                      color: Color.lerp(c.field, color, on),
                     ),
                     child: CustomPaint(
-                      painter: _CheckPainter(on, c.onAccent, c.sheen),
+                      painter: _CheckPainter(on, onColor(color)),
                     ),
                   ),
                 ),
@@ -399,29 +359,13 @@ class _CheckBoxState extends State<_CheckBox> with TickerProviderStateMixin {
 
 /// Palomita que se dibuja trazo a trazo segun [t] (0..1).
 class _CheckPainter extends CustomPainter {
-  _CheckPainter(this.t, this.color, this.sheen);
+  _CheckPainter(this.t, this.color);
 
   final double t;
   final Color color;
-  final Color sheen;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Reflejo en la mitad de arriba.
-    final top = Rect.fromLTWH(2, 2, size.width - 4, size.height * 0.45);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(top, const Radius.circular(8)),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            sheen.withValues(alpha: sheen.a * 0.8),
-            sheen.withValues(alpha: 0),
-          ],
-        ).createShader(top),
-    );
-
     if (t <= 0) return;
     final a = Offset(size.width * 0.24, size.height * 0.52);
     final b = Offset(size.width * 0.43, size.height * 0.71);
@@ -445,7 +389,8 @@ class _CheckPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CheckPainter old) => old.t != t;
+  bool shouldRepaint(covariant _CheckPainter old) =>
+      old.t != t || old.color != color;
 }
 
 /// Chispitas de cuatro puntas que salen disparadas y se apagan.

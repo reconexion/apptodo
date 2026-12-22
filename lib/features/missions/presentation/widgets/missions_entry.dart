@@ -5,7 +5,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/gloss.dart';
 import '../viewmodels/missions_view_model.dart';
-import 'mission_ui.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import 'missions_sheet.dart';
 
 /// Acceso a misiones en la pantalla principal: resume cuantas hay y
@@ -30,22 +30,7 @@ class MissionsEntry extends StatelessWidget {
             'done': vm.completedCount,
           });
 
-    final icon = Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        shape: wii ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: wii ? null : BorderRadius.circular(8),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [c.accentLight, c.accent, c.accentDark],
-        ),
-        border: Border.all(color: c.accentDark),
-        boxShadow: wii ? [BoxShadow(color: c.glow, blurRadius: 8)] : null,
-      ),
-      child: Icon(Icons.flag_rounded, color: c.onAccent, size: 22),
-    );
+    final icon = Icon(Icons.flag_rounded, color: c.accent, size: 26);
 
     final body = Row(
       children: [
@@ -56,39 +41,30 @@ class MissionsEntry extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                wii ? t.t('missions_entry') : t.t('missions_title'),
-                style: wii
-                    ? missionText(c, 22)
-                    : missionLabel(c).copyWith(fontSize: 11),
-              ),
+              Text(t.t('missions_entry'), style: uiText(c, 22)),
               const SizedBox(height: 2),
               Text(
                 top == null
                     ? subtitle
                     : '${top.mission.title} · ${t.t('mission_progress', {'done': top.done, 'total': top.total})}',
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: missionText(c, 17, color: c.inkDim),
+                style: uiText(c, 17, color: c.inkDim),
               ),
               if (top != null) ...[
                 const SizedBox(height: 6),
-                MissionMeter(ratio: top.ratio, height: 8),
+                UiMeter(ratio: top.ratio, height: 8),
               ],
             ],
           ),
         ),
         const SizedBox(width: 6),
-        Icon(
-          wii ? Icons.play_arrow_rounded : Icons.chevron_right,
-          color: wii ? c.accent : c.inkFaint,
-          size: 28,
-        ),
+        Icon(Icons.chevron_right, color: c.inkFaint, size: 28),
       ],
     );
 
-    final panel = MissionPanel(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+    final panel = UiPanel(
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
       child: body,
     );
 

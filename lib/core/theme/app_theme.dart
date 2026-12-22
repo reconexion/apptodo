@@ -1,33 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'app_font.dart';
 import 'app_palette.dart';
 import 'theme_controller.dart';
 
-/// Las fuentes dependen del estilo del tema activo. ThemeController
-/// actualiza [style] al cambiar de tema.
+/// Letra activa. ThemeController la actualiza al cambiar de tema o de
+/// letra. Si no se eligio ninguna, cada tema usa la suya.
 class AppFonts {
   const AppFonts._();
 
-  static UiStyle style = UiStyle.wii;
+  static UiStyle _style = UiStyle.wii;
+  static bool _xbox = false;
+  static AppFont? _choice = AppFont.jetbrains;
 
-  static bool get _wii => style == UiStyle.wii;
+  static void use(AppPalette p, AppFont? choice) {
+    _style = p.style;
+    _xbox = p.xbox;
+    _choice = choice;
+  }
 
-  /// Retro: pixelada (VT323). Wii: redondeada (Nunito).
-  static String get mono => _wii ? 'Nunito' : 'VT323';
+  /// Etiquetas compactas: todo menos el retro con su letra original.
+  static bool get _plain => _style == UiStyle.wii || _choice != null;
 
-  /// Retro: etiquetas grabadas (Archivo). Wii: la misma redondeada.
-  static String get display => _wii ? 'Nunito' : 'Archivo';
+  static AppFont get body =>
+      _choice ??
+      (_style != UiStyle.wii
+          ? AppFont.vt323
+          : _xbox
+          ? AppFont.archivo
+          : AppFont.nunito);
 
-  /// VT323 se ve mas chica que Nunito al mismo tamano; esto las empareja
-  /// en las pantallas que comparten ambos estilos (configuracion, etc.).
-  static double ms(double size) => _wii ? size * 0.78 : size;
+  static String get mono => body.family;
 
-  static FontWeight get monoWeight => _wii ? FontWeight.w600 : FontWeight.w400;
+  /// Etiquetas y botones: el retro original usa Archivo.
+  static String get display => _plain ? body.family : AppFont.archivo.family;
 
-  /// Etiquetas diminutas: un poco mas grandes y menos espaciadas en Wii.
-  static double ds(double size) => _wii && size < 11 ? size + 2 : size;
-  static double track(double spacing) => _wii ? spacing * 0.45 : spacing;
+  /// Tamano ajustado a la letra activa.
+  static double ms(double size) => size * body.scale;
+
+  static FontWeight get monoWeight => body.weight;
+
+  static double ds(double size) => _plain && size < 11 ? size + 2 : size;
+  static double track(double spacing) => _plain ? spacing * 0.3 : spacing;
 }
 
 /// Atajo: `context.palette` en cualquier widget bajo el provider.
@@ -45,7 +60,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: p.style == UiStyle.wii ? 'Nunito' : 'VT323',
+      fontFamily: AppFonts.mono,
       brightness: p.brightness,
       scaffoldBackgroundColor: p.panelDark,
       colorScheme: base.copyWith(

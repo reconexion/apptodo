@@ -1,8 +1,6 @@
 import 'dart:math';
 
-/// Kaomojis para el display. Se elige uno al azar cada vez que la app
-/// arranca y se queda fijo durante toda la sesion (no cambia con cada
-/// build, solo al reabrir).
+/// Kaomojis para el resumen y las listas vacias.
 class KaomojiSet {
   const KaomojiSet._();
 

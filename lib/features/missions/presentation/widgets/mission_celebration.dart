@@ -9,7 +9,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/gloss.dart';
 import '../viewmodels/missions_view_model.dart';
-import 'mission_ui.dart';
+import '../../../../core/widgets/ui_kit.dart';
 
 /// Escucha las misiones que se completan y muestra la celebracion.
 /// Va envolviendo la pantalla principal.
@@ -188,7 +188,7 @@ class _CelebrationViewState extends State<_CelebrationView>
                 padding: const EdgeInsets.all(28),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 380),
-                  child: MissionPanel(
+                  child: UiPanel(
                     highlight: true,
                     padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
                     child: Column(
@@ -244,7 +244,9 @@ class _CelebrationViewState extends State<_CelebrationView>
                               fontSize: wii ? 24 : 16,
                               fontWeight: FontWeight.w800,
                               letterSpacing: wii ? 0.5 : 2.5,
-                              color: c.accentDark,
+                              color: c.brightness == Brightness.dark
+                                  ? c.accentLight
+                                  : c.accentDark,
                             ),
                           ),
                         ),
@@ -254,7 +256,7 @@ class _CelebrationViewState extends State<_CelebrationView>
                           Text(
                             m.title,
                             textAlign: TextAlign.center,
-                            style: missionText(c, 24),
+                            style: uiText(c, 24),
                           ),
                         ),
                         rise(
@@ -268,22 +270,22 @@ class _CelebrationViewState extends State<_CelebrationView>
                                   textAlign: TextAlign.center,
                                   maxLines: 4,
                                   overflow: TextOverflow.ellipsis,
-                                  style: missionText(c, 17, color: c.inkDim),
+                                  style: uiText(c, 17, color: c.inkDim),
                                 ),
                               ],
                               const SizedBox(height: 14),
-                              const MissionMeter(ratio: 1, height: 12),
+                              const UiMeter(ratio: 1, height: 12),
                               const SizedBox(height: 8),
                               Text(
                                 t.t('mission_complete_tasks', {
                                   'count': widget.progress.total,
                                 }),
-                                style: missionText(c, 16, color: c.accent),
+                                style: uiText(c, 16, color: c.accent),
                               ),
                               const SizedBox(height: 12),
                               Text(
                                 t.t('mission_complete_tap'),
-                                style: missionText(c, 14, color: c.inkFaint),
+                                style: uiText(c, 14, color: c.inkFaint),
                               ),
                             ],
                           ),

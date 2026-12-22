@@ -3,7 +3,8 @@ import '../entities/task_snapshot.dart';
 import '../entities/task_tab.dart';
 
 /// Convierte todo a texto plano y de regreso.
-/// Formato: "## NOMBRE" declara una pestana. Cada tarea puede llevar
+/// Formato: "## NOMBRE #RRGGBB @font:id" declara una categoria
+/// (color y letra son opcionales). Cada tarea puede llevar
 /// "{Nombre, Nombre2}" antes del texto para ligarse a varias a la vez.
 class TaskBackupCodec {
   const TaskBackupCodec();
@@ -11,7 +12,9 @@ class TaskBackupCodec {
   static final RegExp _taskLine = RegExp(
     r'^\s*\[\s*([xX ])\s*\]\s*(?:\{([^}]*)\}\s*)?(.+)$',
   );
-  static final RegExp _tabLine = RegExp(r'^\s*##\s*(.+)$');
+  static final RegExp _tabLine = RegExp(
+    r'^\s*##\s*(.+?)(?:\s+#([0-9a-fA-F]{6}))?(?:\s+@font:([a-z0-9]+))?\s*$',
+  );
 
   String encode(List<TaskTab> tabs, List<Task> tasks, {DateTime? at}) {
     final now = at ?? DateTime.now();
@@ -26,20 +29,28 @@ class TaskBackupCodec {
     // Se listan todas las pestanas, aunque no tengan ninguna tarea ligada
     // todavia: si no, se perderian al re-importar el respaldo.
     for (final tab in tabs) {
-      buffer.writeln('## ${tab.name}');
+      buffer.writeln('## ${tab.name}${_hex(tab.color)}${_font(tab.font)}');
     }
     buffer.writeln();
 
     for (final t in tasks) {
-      final tagNames = t.tabIds
-          .map((id) => nameById[id])
-          .whereType<String>()
-          .toList();
-      final tags = tagNames.isEmpty ? '' : '{${tagNames.join(', ')}} ';
-      buffer.writeln('${t.done ? '[x]' : '[ ]'} $tags${t.text}');
+      buffer.writeln(encodeTask(t, nameById));
     }
     return buffer.toString().trimRight();
   }
+
+  /// Una tarea sin categorias lleva "{}": si no, al importar heredaria
+  /// la del ultimo "##".
+  String encodeTask(Task t, Map<int, String> nameById) {
+    final names = t.tabIds.map((id) => nameById[id]).whereType<String>();
+    return '${t.done ? '[x]' : '[ ]'} {${names.join(', ')}} ${t.text}';
+  }
+
+  String _font(String id) => id.isEmpty ? '' : ' @font:$id';
+
+  String _hex(int color) => color == 0
+      ? ''
+      : ' #${(color & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
   /// Lanza [FormatException] si no encuentra nada aprovechable.
   /// Si el texto no trae ninguna linea "## nombre" ni "{...}", las tareas
@@ -54,13 +65,13 @@ class TaskBackupCodec {
     // igual que el anidado clasico: 0 significa "todavia ninguna".
     var currentTabId = 0;
 
-    int tabIdFor(String name) {
+    int tabIdFor(String name, [int color = 0, String font = '']) {
       final key = name.toLowerCase();
       final existing = tabIdByName[key];
       if (existing != null) return existing;
       final id = ++tabId;
       tabIdByName[key] = id;
-      tabs.add(TaskTab(id: id, name: name));
+      tabs.add(TaskTab(id: id, name: name, color: color, font: font));
       return id;
     }
 
@@ -71,7 +82,11 @@ class TaskBackupCodec {
       final tabMatch = _tabLine.firstMatch(line);
       if (tabMatch != null) {
         final name = tabMatch.group(1)!.trim();
-        if (name.isNotEmpty) currentTabId = tabIdFor(name);
+        final hex = tabMatch.group(2);
+        final color = hex == null ? 0 : 0xFF000000 | int.parse(hex, radix: 16);
+        if (name.isNotEmpty) {
+          currentTabId = tabIdFor(name, color, tabMatch.group(3) ?? '');
+        }
         continue;
       }
 
@@ -85,7 +100,7 @@ class TaskBackupCodec {
         if (text.isEmpty) continue;
 
         final tabIds = <int>{};
-        if (tagsRaw != null && tagsRaw.isNotEmpty) {
+        if (tagsRaw != null) {
           // "{...}" explicito: liga exactamente a esas, sin importar
           // bajo que "##" este anidada la linea.
           for (final name in tagsRaw.split(',')) {

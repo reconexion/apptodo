@@ -20,6 +20,17 @@ class SfxPlayer {
   final AudioPlayer _jingle = AudioPlayer();
   final Map<Sfx, Uint8List> _cache = {};
 
+  /// Sin foco de audio: los efectos suenan encima de la musica de otras
+  /// apps (Spotify, etc.) en lugar de pausarla.
+  static final AudioContext _mix = AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.game,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+    iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
+  );
+
   bool muted = false;
 
   /// Genera de antemano un efecto pesado (la melodia de mision tarda un
@@ -32,7 +43,7 @@ class SfxPlayer {
       final bytes = _cache.putIfAbsent(sfx, () => _build(sfx));
       final player = sfx == Sfx.mission ? _jingle : _player;
       await player.stop();
-      await player.play(BytesSource(bytes));
+      await player.play(BytesSource(bytes), ctx: _mix);
     } catch (_) {
       // Si el audio no esta disponible, no pasa nada.
     }

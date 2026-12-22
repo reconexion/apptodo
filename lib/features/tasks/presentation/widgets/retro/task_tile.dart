@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../core/theme/app_font.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../core/widgets/ui_kit.dart';
 import '../../../domain/entities/task.dart';
 import '../../../domain/entities/task_tab.dart';
+import '../category_bar.dart';
 
 /// Tira de tarea con su LED indicador.
 /// Mantener presionada abre el editor de pestanas ligadas.
@@ -36,9 +39,10 @@ class TaskTile extends StatelessWidget {
     final linked = tabs.where((tab) => task.tabIds.contains(tab.id)).toList();
 
     return GestureDetector(
+      onTap: onToggle,
       onLongPress: onLongPress,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: c.edge),
@@ -55,21 +59,28 @@ class TaskTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                _Led(on: task.done, onTap: onToggle),
+                _Led(
+                  on: task.done,
+                  color: linked.isEmpty ? null : Color(linked.first.color),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     task.text,
-                    style: TextStyle(
-                      fontFamily: AppFonts.mono,
-                      fontSize: 21,
-                      height: 1.1,
-                      color: task.done ? c.inkDim : c.ink,
-                      decoration: task.done
-                          ? TextDecoration.lineThrough
-                          : TextDecoration.none,
-                      decorationColor: c.inkDim,
-                    ),
+                    style:
+                        uiText(
+                          c,
+                          21,
+                          color: task.done ? c.inkDim : c.ink,
+                          font: linked.isEmpty
+                              ? null
+                              : AppFont.byId(linked.first.font),
+                        ).copyWith(
+                          decoration: task.done
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
+                          decorationColor: c.inkDim,
+                        ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -77,40 +88,16 @@ class TaskTile extends StatelessWidget {
                   onTap: onDelete,
                   behavior: HitTestBehavior.opaque,
                   child: Padding(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(11),
                     child: Icon(Icons.close, size: 18, color: c.inkFaint),
                   ),
                 ),
               ],
             ),
             if (showTabChips && linked.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final tab in linked)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: c.edge),
-                      ),
-                      child: Text(
-                        tab.name,
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: c.engrave,
-                        ),
-                      ),
-                    ),
-                ],
+              Padding(
+                padding: const EdgeInsets.only(left: 36),
+                child: CategoryTags(tabs: linked),
               ),
             ],
           ],
@@ -121,34 +108,30 @@ class TaskTile extends StatelessWidget {
 }
 
 class _Led extends StatelessWidget {
-  const _Led({required this.on, required this.onTap});
+  const _Led({required this.on, this.color});
 
   final bool on;
-  final VoidCallback onTap;
+
+  /// Color de su categoria; sin categoria usa el acento del tema.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    final color = this.color ?? c.accent;
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: on ? c.accentDark : c.ledOffBorder),
-          gradient: RadialGradient(
-            center: const Alignment(-0.3, -0.4),
-            colors: on
-                ? [c.accentLight, c.accentDark]
-                : [c.ledOffTop, c.ledOffBottom],
-          ),
-          boxShadow: on ? [BoxShadow(color: c.glow, blurRadius: 13)] : const [],
-        ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 2),
+        color: on ? color : c.ledOffBottom.withValues(alpha: 0.35),
       ),
+      child: on
+          ? Icon(Icons.check_rounded, size: 16, color: onColor(color))
+          : null,
     );
   }
 }

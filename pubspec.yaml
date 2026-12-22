@@ -26,6 +26,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  assets:
+    - assets/icon/preview/
+
   fonts:
     - family: Nunito
       fonts:
@@ -35,6 +38,31 @@ flutter:
           weight: 700
         - asset: assets/fonts/Nunito-800.ttf
           weight: 800
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexMono-Bold.ttf
+          weight: 700
+    - family: SpaceMono
+      fonts:
+        - asset: assets/fonts/SpaceMono-Regular.ttf
+        - asset: assets/fonts/SpaceMono-Bold.ttf
+          weight: 700
+    - family: ShareTechMono
+      fonts:
+        - asset: assets/fonts/ShareTechMono-Regular.ttf
+    - family: CourierPrime
+      fonts:
+        - asset: assets/fonts/CourierPrime-Regular.ttf
+        - asset: assets/fonts/CourierPrime-Bold.ttf
+          weight: 700
     - family: VT323
       fonts:
         - asset: assets/fonts/VT323-Regular.ttf
@@ -50,6 +78,6 @@ flutter:
 flutter_launcher_icons:
   android: "ic_launcher"
   ios: true
-  image_path: "assets/icon/glossy.png"
-  adaptive_icon_background: "#000000"
-  adaptive_icon_foreground: "assets/icon/glossy_fg.png"
+  image_path_android: "assets/imagen.png"
+  image_path_ios: "assets/imagen.png"
+  remove_alpha_ios: true

@@ -1,22 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/audio/sfx_player.dart';
 import '../../../../core/kaomoji/kaomoji_set.dart';
+import '../../../../core/settings/app_settings.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_snapshot.dart';
 import '../../domain/entities/task_tab.dart';
+import '../../domain/services/task_identity.dart';
 import '../../domain/usecases/add_task.dart';
 import '../../domain/usecases/delete_task.dart';
 import '../../domain/usecases/export_tasks.dart';
 import '../../domain/usecases/get_snapshot.dart';
 import '../../domain/usecases/import_tasks.dart';
 import '../../domain/usecases/manage_tabs.dart';
+import '../../domain/usecases/merge_duplicates.dart';
 import '../../domain/usecases/set_task_tabs.dart';
 import '../../domain/usecases/toggle_task.dart';
 
 /// Filtro especial: junta las tareas de todas las pestanas en una vista.
 const int kAllTabsId = -1;
+
+/// Que paso al intentar agregar una tarea.
+enum AddOutcome {
+  added,
+
+  /// Ya existia: se le sumo la categoria o se volvio a dejar pendiente.
+  updated,
+
+  /// Ya existia igual, no cambio nada.
+  duplicate,
+
+  /// Texto vacio o modo sin tareas nuevas.
+  ignored,
+}
 
 class TasksViewModel extends ChangeNotifier {
   TasksViewModel({
@@ -28,6 +47,10 @@ class TasksViewModel extends ChangeNotifier {
     required AddTab addTab,
     required RenameTab renameTab,
     required DeleteTab deleteTab,
+    required SetTabColor setTabColor,
+    required SetTabFont setTabFont,
+    required MergeDuplicates mergeDuplicates,
+    required AppSettings settings,
     required ExportTasks exportTasks,
     required ImportTasks importTasks,
     required SfxPlayer sfx,
@@ -39,6 +62,10 @@ class TasksViewModel extends ChangeNotifier {
        _addTab = addTab,
        _renameTab = renameTab,
        _deleteTab = deleteTab,
+       _setTabColor = setTabColor,
+       _setTabFont = setTabFont,
+       _mergeDuplicates = mergeDuplicates,
+       _settings = settings,
        _exportTasks = exportTasks,
        _importTasks = importTasks,
        _sfx = sfx;
@@ -51,6 +78,10 @@ class TasksViewModel extends ChangeNotifier {
   final AddTab _addTab;
   final RenameTab _renameTab;
   final DeleteTab _deleteTab;
+  final SetTabColor _setTabColor;
+  final SetTabFont _setTabFont;
+  final MergeDuplicates _mergeDuplicates;
+  final AppSettings _settings;
   final ExportTasks _exportTasks;
   final ImportTasks _importTasks;
   final SfxPlayer _sfx;
@@ -58,14 +89,23 @@ class TasksViewModel extends ChangeNotifier {
   List<TaskTab> _tabs = const [];
   List<Task> _tasks = const [];
 
-  /// kAllTabsId, un id real, o 0 si no hay ninguna pestana.
+  /// kAllTabsId o un id real (0 solo antes de cargar).
   int _activeTabId = 0;
   bool _loading = true;
-  bool _muted = false;
+  final Completer<void> _ready = Completer();
   String _query = '';
 
-  /// Se elige una vez al abrir la app y no cambia hasta que se reabra.
-  final String kaomoji = KaomojiSet.random();
+  /// Cambia cada vez que se abre o se vuelve a la app, y al tocarlo.
+  String _kaomoji = KaomojiSet.random();
+  String get kaomoji => _kaomoji;
+
+  void nextKaomoji() {
+    final previous = _kaomoji;
+    while (_kaomoji == previous) {
+      _kaomoji = KaomojiSet.random();
+    }
+    notifyListeners();
+  }
 
   List<TaskTab> get tabs => _tabs;
   int get activeTabId => _activeTabId;
@@ -98,7 +138,9 @@ class TasksViewModel extends ChangeNotifier {
   }
 
   bool get loading => _loading;
-  bool get muted => _muted;
+
+  /// Se cumple cuando las tareas guardadas ya estan en memoria.
+  Future<void> get ready => _ready.future;
   String get query => _query;
   bool get searching => _query.isNotEmpty;
 
@@ -108,18 +150,21 @@ class TasksViewModel extends ChangeNotifier {
 
   // --- Contadores globales: no cambian al moverte de pestana. ---
   int get pending => _tasks.where((t) => !t.done).length;
-  int get doneCount => _tasks.length - pending;
-  double get progress => _tasks.isEmpty ? 0 : doneCount / _tasks.length;
 
-  int pendingIn(int tabId) =>
-      _tasks.where((t) => t.tabIds.contains(tabId) && !t.done).length;
+  /// Pendientes y total de una categoria, o de todas con [kAllTabsId].
+  ({int pending, int total}) countIn(int tabId) {
+    final own = tabId == kAllTabsId
+        ? _tasks
+        : _tasks.where((t) => t.tabIds.contains(tabId));
+    return (pending: own.where((t) => !t.done).length, total: own.length);
+  }
 
   void _apply(TaskSnapshot snapshot) {
     _tabs = snapshot.tabs;
     _tasks = snapshot.tasks;
 
     if (_tabs.isEmpty) {
-      _activeTabId = 0;
+      _activeTabId = kAllTabsId;
     } else if (_activeTabId != kAllTabsId &&
         _tabs.every((t) => t.id != _activeTabId)) {
       _activeTabId = _tabs.first.id;
@@ -130,15 +175,43 @@ class TasksViewModel extends ChangeNotifier {
   Future<void> load() async {
     _apply(await _getSnapshot());
     _loading = false;
+    if (!_ready.isCompleted) _ready.complete();
     notifyListeners();
   }
 
-  Future<void> add(String text) async {
-    if (text.trim().isEmpty || !canAddTask) return;
-    _apply(await _addTask(text, _activeTabId));
+  /// Agrega a [tabIds], o a la categoria activa si no se indica.
+  Future<AddOutcome> add(String text, {Set<int>? tabIds}) async {
+    if (text.trim().isEmpty || _settings.locked) return AddOutcome.ignored;
+    final targets = tabIds ?? {if (canAddTask) _activeTabId};
+
+    final key = taskKey(text);
+    final same = _tasks.where((t) => taskKey(t.text) == key);
+    if (same.isNotEmpty &&
+        !same.first.done &&
+        same.first.tabIds.containsAll(targets)) {
+      return AddOutcome.duplicate;
+    }
+
+    final existed = same.isNotEmpty;
+    _apply(await _addTask(text, targets));
     _sfx.play(Sfx.add);
     HapticFeedback.selectionClick();
+    return existed ? AddOutcome.updated : AddOutcome.added;
   }
+
+  /// Tareas repetidas: id sobrante -> id que se conserva.
+  Map<int, int> get duplicates => duplicateTargets(_tasks);
+
+  Future<void> mergeDuplicates() async {
+    _apply(await _mergeDuplicates());
+    _sfx.play(Sfx.done);
+  }
+
+  Future<void> setTabFont(int id, String font) async =>
+      _apply(await _setTabFont(id, font));
+
+  Future<void> recolor(int id, int color) async =>
+      _apply(await _setTabColor(id, color));
 
   Future<void> toggle(int id) async {
     final wasDone = _tasks.firstWhere((t) => t.id == id).done;
@@ -214,29 +287,23 @@ class TasksViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleMute() {
-    _muted = !_muted;
-    _sfx.muted = _muted;
-    notifyListeners();
-  }
-
   Future<String> buildBackup() => _exportTasks();
 
-  Future<int> restoreBackup(String raw) async {
-    final target = activeTab;
-    if (target == null) return 0;
+  /// Agrega las tareas de un respaldo sin repetir las que ya existen.
+  /// Las que no traigan categoria van a [intoTabId].
+  Future<({int added, int existing})> restoreBackup(
+    String raw, {
+    required int intoTabId,
+  }) async {
+    if (_settings.locked) return (added: 0, existing: 0);
     final before = _tasks.length;
-    _apply(await _importTasks(raw, intoTabId: target.id));
+    final result = await _importTasks(raw, intoTabId: intoTabId);
+    _apply(result.snapshot);
     _query = '';
     _sfx.play(Sfx.add);
     HapticFeedback.mediumImpact();
     notifyListeners();
-    return _tasks.length - before;
-  }
-
-  @override
-  void dispose() {
-    _sfx.dispose();
-    super.dispose();
+    final added = _tasks.length - before;
+    return (added: added, existing: result.read - added);
   }
 }

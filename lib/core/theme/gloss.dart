@@ -37,9 +37,22 @@ class Gloss extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    final r = BorderRadius.circular(radius);
+    final r = BorderRadius.circular(c.corner(radius));
     final topColor = top ?? c.tileTop;
     final bottomColor = bottom ?? c.tileBottom;
+
+    if (c.flat) {
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: r,
+          color: bottomColor,
+          border: Border.all(color: border ?? c.edge),
+        ),
+        child: child,
+      );
+    }
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
