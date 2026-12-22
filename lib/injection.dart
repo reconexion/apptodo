@@ -23,6 +23,7 @@ import 'features/tasks/domain/usecases/manage_tabs.dart';
 import 'features/tasks/domain/usecases/merge_duplicates.dart';
 import 'features/tasks/domain/usecases/set_task_tabs.dart';
 import 'features/tasks/domain/usecases/toggle_task.dart';
+import 'features/tasks/presentation/viewmodels/quick_mode.dart';
 import 'features/tasks/presentation/viewmodels/tasks_view_model.dart';
 
 /// Composition root: aqui se arma el arbol de dependencias una sola vez.
@@ -46,6 +47,8 @@ class Injection {
     _repository = TaskRepositoryImpl(SharedPrefsTaskLocalDataSource(_prefs));
     _missions = MissionRepositoryImpl(MissionLocalDataSource(_prefs));
   }
+
+  static QuickMode createQuickMode() => QuickMode(_prefs, _sfx, settings);
 
   static ThemeController createThemeController() => ThemeController(_prefs);
 

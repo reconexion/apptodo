@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio/sfx_player.dart';
+import '../haptics.dart';
 import 'app_icon.dart';
 import 'cat_place.dart';
+import 'options.dart';
 
 /// Desde donde se pueden crear tareas.
 enum AddMode {
@@ -28,6 +30,7 @@ class AppSettings extends ChangeNotifier {
         CatPlace.field;
     _catMoves = _prefs.getBool(_catKey) ?? true;
     _sfx.muted = _prefs.getBool(_muteKey) ?? false;
+    _applyOptions();
     _loadIcon();
   }
 
@@ -47,7 +50,51 @@ class AppSettings extends ChangeNotifier {
   late CatPlace _place;
   late bool _catMoves;
 
-  CatPlace get place => _place;
+  /// Donde esta el gato: un lugar fijo o el de su viaje.
+  CatPlace get place {
+    final fixed = pick(Pick.catPlace);
+    return fixed == 0 ? _place : CatPlace.values[fixed - 1];
+  }
+
+  static String _flagKey(Flag f) => 'todoapp.flag.${f.name}';
+  static String _pickKey(Pick p) => 'todoapp.pick.${p.name}';
+
+  bool on(Flag flag) => _prefs.getBool(_flagKey(flag)) ?? flag.initial;
+
+  int pick(Pick pick) {
+    final saved = _prefs.getInt(_pickKey(pick));
+    return pick.choices.contains(saved) ? saved! : pick.initial;
+  }
+
+  void setFlag(Flag flag, bool value) {
+    _prefs.setBool(_flagKey(flag), value);
+    _applyOptions();
+    notifyListeners();
+  }
+
+  void setPick(Pick pick, int value) {
+    _prefs.setInt(_pickKey(pick), value);
+    _applyOptions();
+    notifyListeners();
+  }
+
+  /// Regresa todos los [Flag] y [Pick] a su valor original.
+  void resetOptions() {
+    for (final f in Flag.values) {
+      _prefs.remove(_flagKey(f));
+    }
+    for (final p in Pick.values) {
+      _prefs.remove(_pickKey(p));
+    }
+    _applyOptions();
+    notifyListeners();
+  }
+
+  void _applyOptions() {
+    Haptics.enabled = on(Flag.haptics);
+    _sfx.volume = pick(Pick.volume) / 100;
+  }
+
   bool get catMoves => _catMoves;
 
   AddMode get addMode => _addMode;

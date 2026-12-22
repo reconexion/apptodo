@@ -50,7 +50,7 @@ class CategoryDot extends StatelessWidget {
 typedef CategoryCount = ({int pending, int total}) Function(int tabId);
 
 /// Categorias en cuadricula de dos columnas, con nombre completo y avance.
-/// Si son mas de [maxShown], el resto se abre en una hoja con buscador.
+/// Si son mas de [max], el resto se abre en una hoja con buscador.
 class CategoryBar extends StatelessWidget {
   const CategoryBar({
     super.key,
@@ -58,6 +58,8 @@ class CategoryBar extends StatelessWidget {
     required this.activeId,
     required this.countOf,
     required this.onSelect,
+    this.max = 6,
+    this.columns = 2,
   });
 
   final List<TaskTab> tabs;
@@ -66,12 +68,17 @@ class CategoryBar extends StatelessWidget {
   final CategoryCount countOf;
   final ValueChanged<int> onSelect;
 
-  static const maxShown = 6;
+  /// Cuantas se muestran como maximo; 0 para todas.
+  final int max;
+
+  final int columns;
+
+  bool get _overflows => max > 0 && tabs.length > max;
 
   /// Las que caben: primero la activa, luego las que tienen pendientes.
   /// Se muestran en el orden del usuario para que no bailen de lugar.
   List<TaskTab> get _shown {
-    if (tabs.length <= maxShown) return tabs;
+    if (!_overflows) return tabs;
     int rank(TaskTab t) => t.id == activeId
         ? 0
         : countOf(t.id).pending > 0
@@ -81,7 +88,7 @@ class CategoryBar extends StatelessWidget {
       for (var r = 0; r < 3; r++)
         for (final t in tabs)
           if (rank(t) == r) t.id,
-    }.take(maxShown).toSet();
+    }.take(max).toSet();
     return tabs.where((t) => picked.contains(t.id)).toList();
   }
 
@@ -120,6 +127,7 @@ class CategoryBar extends StatelessWidget {
         // Pantalla angosta o letra grande: una sola columna, para no
         // partir palabras.
         final roomy =
+            columns > 1 &&
             box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= 300;
         // Con un numero par de categorias, "Todas" ocupa el renglon entero
         // y no queda ningun hueco.
@@ -153,7 +161,7 @@ class CategoryBar extends StatelessWidget {
                 ),
               ),
             ],
-            if (tabs.length > maxShown) ...[
+            if (_overflows) ...[
               const SizedBox(height: 8),
               UiButton(
                 secondary: true,

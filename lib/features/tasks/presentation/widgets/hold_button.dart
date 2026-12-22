@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../../../core/haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Seguro contra toques accidentales, en dos pasos:
@@ -46,7 +46,7 @@ class _HoldButtonState extends State<HoldButton>
 
   void _onStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
-    HapticFeedback.mediumImpact();
+    Haptics.mediumImpact();
     setState(() => _stage = _Stage.armed);
     _scheduleReset();
   }
@@ -77,7 +77,7 @@ class _HoldButtonState extends State<HoldButton>
     if (!widget.enabled) return;
 
     if (_stage == _Stage.armed) {
-      HapticFeedback.heavyImpact();
+      Haptics.heavyImpact();
       _controller.value = 0;
       setState(() => _stage = _Stage.idle);
       widget.onComplete();
@@ -85,7 +85,7 @@ class _HoldButtonState extends State<HoldButton>
     }
 
     setState(() => _stage = _Stage.holding);
-    HapticFeedback.selectionClick();
+    Haptics.selectionClick();
     _controller.forward(from: 0);
   }
 

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../settings/app_settings.dart';
+import '../settings/options.dart';
 
 /// Kanji que acompana a cada categoria. Se busca por palabras del nombre;
 /// si ninguna coincide, le toca uno fijo segun su id.
@@ -47,7 +51,8 @@ class Kanji extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Text(
-      text,
+      // Oculto desde configuracion: no ocupa ancho.
+      context.watch<AppSettings>().on(Flag.kanji) ? text : '',
       // Sin esto Android puede usar las formas chinas.
       locale: const Locale('ja'),
       style: TextStyle(

@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/audio/sfx_player.dart';
+import '../../../../core/haptics.dart';
 import '../../../../core/settings/app_settings.dart';
 import '../../../tasks/domain/entities/task.dart';
 import '../../../tasks/domain/services/task_identity.dart';
@@ -164,7 +164,7 @@ class MissionsViewModel extends ChangeNotifier {
 
     for (final p in finished) {
       _sfx.play(Sfx.mission);
-      HapticFeedback.heavyImpact();
+      Haptics.heavyImpact();
       _settings.travel();
       _celebrations.add(p);
     }

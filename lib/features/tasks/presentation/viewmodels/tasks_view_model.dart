@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/audio/sfx_player.dart';
+import '../../../../core/haptics.dart';
 import '../../../../core/kaomoji/kaomoji_set.dart';
 import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_snapshot.dart';
 import '../../domain/entities/task_tab.dart';
@@ -131,11 +132,24 @@ class TasksViewModel extends ChangeNotifier {
 
   /// Las de arriba, filtradas ademas por busqueda.
   List<Task> get visibleTasks {
-    final own = tabTasks;
-    if (_query.isEmpty) return own;
+    final own = _sorted(tabTasks);
+    if (_query.isEmpty) {
+      return _settings.on(Flag.hideDone)
+          ? own.where((t) => !t.done).toList()
+          : own;
+    }
     final q = _query.toLowerCase();
     return own.where((t) => t.text.toLowerCase().contains(q)).toList();
   }
+
+  List<Task> _sorted(List<Task> own) => switch (_settings.pick(Pick.sort)) {
+    1 => [...own.where((t) => !t.done), ...own.where((t) => t.done)],
+    2 => [
+      ...own,
+    ]..sort((a, b) => a.text.toLowerCase().compareTo(b.text.toLowerCase())),
+    3 => [...own]..sort((a, b) => b.id.compareTo(a.id)),
+    _ => own,
+  };
 
   bool get loading => _loading;
 
@@ -173,6 +187,7 @@ class TasksViewModel extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    if (_settings.on(Flag.openAll)) _activeTabId = kAllTabsId;
     _apply(await _getSnapshot());
     _loading = false;
     if (!_ready.isCompleted) _ready.complete();
@@ -195,7 +210,7 @@ class TasksViewModel extends ChangeNotifier {
     final existed = same.isNotEmpty;
     _apply(await _addTask(text, targets));
     _sfx.play(Sfx.add);
-    HapticFeedback.selectionClick();
+    Haptics.selectionClick();
     return existed ? AddOutcome.updated : AddOutcome.added;
   }
 
@@ -217,7 +232,7 @@ class TasksViewModel extends ChangeNotifier {
     final wasDone = _tasks.firstWhere((t) => t.id == id).done;
     _apply(await _toggleTask(id));
     _sfx.play(wasDone ? Sfx.undone : Sfx.done);
-    HapticFeedback.lightImpact();
+    Haptics.lightImpact();
   }
 
   Future<void> remove(int id) async {
@@ -227,21 +242,21 @@ class TasksViewModel extends ChangeNotifier {
     notifyListeners();
     _apply(await _deleteTask(id));
     _sfx.play(Sfx.delete);
-    HapticFeedback.mediumImpact();
+    Haptics.mediumImpact();
   }
 
   /// Reemplaza el conjunto de pestanas ligadas a una tarea ya creada.
   Future<void> setTaskTabs(int taskId, Set<int> tabIds) async {
     _apply(await _setTaskTabs(taskId, tabIds));
     _sfx.play(Sfx.done);
-    HapticFeedback.selectionClick();
+    Haptics.selectionClick();
   }
 
   void selectTab(int id) {
     if (_activeTabId == id) return;
     _activeTabId = id;
     _query = '';
-    HapticFeedback.selectionClick();
+    Haptics.selectionClick();
     notifyListeners();
   }
 
@@ -272,7 +287,7 @@ class TasksViewModel extends ChangeNotifier {
   Future<void> removeTab(int id) async {
     _apply(await _deleteTab(id));
     _sfx.play(Sfx.delete);
-    HapticFeedback.mediumImpact();
+    Haptics.mediumImpact();
   }
 
   void search(String value) {
@@ -301,7 +316,7 @@ class TasksViewModel extends ChangeNotifier {
     _apply(result.snapshot);
     _query = '';
     _sfx.play(Sfx.add);
-    HapticFeedback.mediumImpact();
+    Haptics.mediumImpact();
     notifyListeners();
     final added = _tasks.length - before;
     return (added: added, existing: result.read - added);

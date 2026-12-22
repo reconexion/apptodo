@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../../../../core/haptics.dart';
 import '../../../../../core/theme/gloss.dart';
 
 /// Estrellita translucida con ojos: flota, parpadea y salta al tocarla.
@@ -51,7 +51,7 @@ class _StarBuddyState extends State<StarBuddy> with TickerProviderStateMixin {
   }
 
   void _poke() {
-    HapticFeedback.lightImpact();
+    Haptics.lightImpact();
     _jump.forward(from: 0);
   }
 

@@ -6,6 +6,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/language_controller.dart';
 import '../../../../core/settings/app_icon.dart';
 import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
 import '../../../../core/theme/app_font.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -14,10 +15,13 @@ import '../../../../core/widgets/font_picker.dart';
 import '../../../../core/widgets/ui_kit.dart';
 import '../../../missions/presentation/viewmodels/missions_view_model.dart';
 import '../../domain/entities/task_tab.dart';
+import '../viewmodels/quick_mode.dart';
 import '../viewmodels/tasks_view_model.dart';
 import '../widgets/add_task_row.dart';
 import '../widgets/category_bar.dart';
 import '../widgets/category_color_sheet.dart';
+import '../widgets/option_tiles.dart';
+import 'quick_page.dart';
 import '../widgets/hold_button.dart';
 import 'tasks_page.dart';
 
@@ -25,7 +29,18 @@ Future<void> openSettings(BuildContext context) => Navigator.of(
   context,
 ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
 
-enum _Section { tasks, categories, theme, font, icon, backup, general }
+enum _Section {
+  tasks,
+  categories,
+  display,
+  theme,
+  font,
+  icon,
+  cat,
+  quick,
+  backup,
+  general,
+}
 
 /// Configuracion por secciones: solo una abierta a la vez.
 class SettingsPage extends StatefulWidget {
@@ -180,6 +195,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final settings = context.watch<AppSettings>();
     final theme = context.watch<ThemeController>();
     final lang = context.watch<LanguageController>();
+    final quick = context.watch<QuickMode>();
 
     final modeName = t.t('add_mode_${settings.addMode.name}');
     final sections = [
@@ -196,6 +212,23 @@ class _SettingsPageState extends State<SettingsPage> {
         t.t('settings_tabs'),
         '${vm.tabs.length}',
         () => _categories(vm),
+      ),
+      _section(
+        _Section.display,
+        Icons.dashboard_customize_outlined,
+        t.t('settings_display'),
+        '',
+        () => [
+          const PickTile(Pick.textSize),
+          const SizedBox(height: 10),
+          _label(t.t('settings_show')),
+          for (final f in Flag.home) FlagTile(f),
+          const PickTile(Pick.categoryMax),
+          const PickTile(Pick.categoryColumns),
+          const PickTile(Pick.sort),
+          const FlagTile(Flag.hideDone),
+          const FlagTile(Flag.openAll),
+        ],
       ),
       _section(
         _Section.theme,
@@ -232,6 +265,50 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       _section(
+        _Section.cat,
+        Icons.pets_rounded,
+        t.t('settings_cat'),
+        t.t(settings.catMoves ? 'settings_on' : 'settings_off'),
+        () => [
+          UiChoice<bool>(
+            options: {true: t.t('settings_on'), false: t.t('settings_off')},
+            value: settings.catMoves,
+            onChanged: settings.setCatMoves,
+          ),
+          const SizedBox(height: 10),
+          const PickTile(Pick.catSpeed),
+          const PickTile(Pick.catPlace),
+          _hint(t.t('settings_cat_hint')),
+        ],
+      ),
+      _section(
+        _Section.quick,
+        Icons.bolt_rounded,
+        t.t('quick_title'),
+        '${settings.pick(Pick.quickGoal)}%',
+        () => [
+          const PickTile(Pick.quickGoal),
+          const PickTile(Pick.quickMax),
+          PickTile(Pick.quickColor, colors: QuickColors.samples),
+          const SizedBox(height: 10),
+          _label(t.t('quick_background')),
+          UiChoice<bool>(
+            options: {false: t.t('quick_black'), true: t.t('quick_white')},
+            value: quick.light,
+            onChanged: quick.setLight,
+          ),
+          const SizedBox(height: 10),
+          const PickTile(Pick.quickGlow),
+          const PickTile(Pick.quickPace),
+          const PickTile(Pick.quickClock),
+          const FlagTile(Flag.quickCat),
+          const PickTile(Pick.quickSpeed),
+          const FlagTile(Flag.quickOne),
+          const FlagTile(Flag.quickHideDone),
+          const FlagTile(Flag.quickSound),
+        ],
+      ),
+      _section(
         _Section.backup,
         Icons.save_alt_rounded,
         t.t('settings_backup'),
@@ -251,12 +328,8 @@ class _SettingsPageState extends State<SettingsPage> {
             onChanged: settings.setMuted,
           ),
           const SizedBox(height: 20),
-          _label(t.t('settings_cat')),
-          UiChoice<bool>(
-            options: {true: t.t('settings_on'), false: t.t('settings_off')},
-            value: settings.catMoves,
-            onChanged: settings.setCatMoves,
-          ),
+          const PickTile(Pick.volume),
+          const FlagTile(Flag.haptics),
           const SizedBox(height: 20),
           _label(t.t('settings_language')),
           UiChoice<AppLocale>(
@@ -264,6 +337,18 @@ class _SettingsPageState extends State<SettingsPage> {
             value: lang.locale,
             onChanged: lang.select,
           ),
+          const SizedBox(height: 20),
+          UiButton(
+            secondary: true,
+            label: t.t('settings_reset'),
+            icon: Icons.restart_alt_rounded,
+            onTap: () {
+              settings.resetOptions();
+              _say(t.t('msg_reset'));
+            },
+          ),
+          const SizedBox(height: 10),
+          _hint(t.t('settings_reset_hint')),
         ],
       ),
     ];

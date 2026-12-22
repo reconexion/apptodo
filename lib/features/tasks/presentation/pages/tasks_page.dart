@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/widgets/ui_kit.dart';
@@ -15,6 +16,7 @@ import '../viewmodels/tasks_view_model.dart';
 import '../widgets/add_task_row.dart';
 import '../widgets/category_bar.dart';
 import '../widgets/orb_backdrop.dart';
+import '../widgets/quick_entry.dart';
 import '../widgets/retro/chassis.dart' as retro;
 import '../widgets/retro/task_tile.dart' as retro;
 import '../widgets/summary_card.dart';
@@ -120,25 +122,41 @@ class _TasksPageState extends State<TasksPage> {
           onChanged: vm.search,
         ),
       ],
-      const SizedBox(height: 16),
-      SummaryCard(
-        pending: vm.pending,
-        total: vm.tasks.length,
-        missions: context.watch<MissionsViewModel>().active.length,
-        categories: vm.tabs.where((t) => vm.countIn(t.id).pending > 0).length,
-        kaomoji: vm.kaomoji,
-        onKaomoji: vm.nextKaomoji,
-        place: settings.place,
-        catMoves: settings.catMoves,
-      ),
-      const SizedBox(height: 12),
-      const MissionsEntry(),
-      if (vm.hasTabs) ...[
+      if (settings.on(Flag.summary)) ...[
+        const SizedBox(height: 16),
+        SummaryCard(
+          pending: vm.pending,
+          total: vm.tasks.length,
+          missions: context.watch<MissionsViewModel>().active.length,
+          categories: vm.tabs.where((t) => vm.countIn(t.id).pending > 0).length,
+          kaomoji: vm.kaomoji,
+          onKaomoji: vm.nextKaomoji,
+          place: settings.place,
+          catMoves: settings.catMoves,
+          catSpeed: settings.pick(Pick.catSpeed),
+          showKaomoji: settings.on(Flag.kaomoji),
+          showCat: settings.on(Flag.cat),
+          showStats: settings.on(Flag.stats),
+        ),
+      ],
+      if (settings.on(Flag.missions)) ...[
+        const SizedBox(height: 12),
+        const MissionsEntry(),
+      ],
+      if (settings.on(Flag.quick) &&
+          !blank &&
+          (vm.pending > 0 || !settings.locked)) ...[
+        const SizedBox(height: 12),
+        const QuickEntry(),
+      ],
+      if (settings.on(Flag.categories) && vm.hasTabs) ...[
         const SizedBox(height: 24),
         CategoryBar(
           tabs: vm.tabs,
           activeId: vm.activeTabId,
           countOf: vm.countIn,
+          max: settings.pick(Pick.categoryMax),
+          columns: settings.pick(Pick.categoryColumns),
           onSelect: (id) {
             _search.clear();
             vm.selectTab(id);

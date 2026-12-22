@@ -21,6 +21,10 @@ class SummaryCard extends StatelessWidget {
     required this.onKaomoji,
     required this.place,
     required this.catMoves,
+    this.catSpeed = 1,
+    this.showKaomoji = true,
+    this.showCat = true,
+    this.showStats = true,
   });
 
   final int pending;
@@ -40,6 +44,11 @@ class SummaryCard extends StatelessWidget {
   /// Donde anda el gato.
   final CatPlace place;
   final bool catMoves;
+  final int catSpeed;
+
+  final bool showKaomoji;
+  final bool showCat;
+  final bool showStats;
 
   @override
   Widget build(BuildContext context) {
@@ -73,22 +82,23 @@ class SummaryCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(t.t(caption), style: uiText(c, 21, color: c.displayInk)),
-                  const SizedBox(height: 4),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onKaomoji,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        kaomoji,
-                        style: TextStyle(
-                          fontFamilyFallback: const ['Noto Sans CJK JP'],
-                          fontSize: 18,
-                          color: c.displayTick,
+                  if (showKaomoji) const SizedBox(height: 4),
+                  if (showKaomoji)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onKaomoji,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          kaomoji,
+                          style: TextStyle(
+                            fontFamilyFallback: const ['Noto Sans CJK JP'],
+                            fontSize: 18,
+                            color: c.displayTick,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -96,14 +106,16 @@ class SummaryCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        AsciiCat(
-          place: place,
-          moving: catMoves,
-          done: done,
-          asleep: pending == 0,
-          color: c.displayInk,
-          sceneColor: c.displayTick,
-        ),
+        if (showCat)
+          AsciiCat(
+            speed: catSpeed,
+            place: place,
+            moving: catMoves,
+            done: done,
+            asleep: pending == 0,
+            color: c.displayInk,
+            sceneColor: c.displayTick,
+          ),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -115,16 +127,17 @@ class SummaryCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            _Stat('任', missions, t.t('stat_missions')),
-            const SizedBox(width: 8),
-            _Stat('類', categories, t.t('stat_categories')),
-            const SizedBox(width: 8),
-            _Stat('済', done, t.t('stat_done')),
-          ],
-        ),
+        if (showStats) const SizedBox(height: 14),
+        if (showStats)
+          Row(
+            children: [
+              _Stat('任', missions, t.t('stat_missions')),
+              const SizedBox(width: 8),
+              _Stat('類', categories, t.t('stat_categories')),
+              const SizedBox(width: 8),
+              _Stat('済', done, t.t('stat_done')),
+            ],
+          ),
       ],
     );
 

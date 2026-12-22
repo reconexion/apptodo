@@ -69,6 +69,36 @@ AsciiGrid drawScene(
   return g;
 }
 
+/// El gato corriendo a toda velocidad: el suelo y las lineas pasan rapido
+/// y el se queda cerca del centro.
+AsciiGrid drawRun(int cols, int t, {required bool happy}) {
+  final g = AsciiGrid(cols);
+  for (var i = 0; i < 5; i++) {
+    final length = 2 + _mix(i) % 4;
+    final span = cols + length;
+    final x = cols - (t * (2 + i % 2) + _mix(i + 20)) % span;
+    g.put(x, i, '-' * length);
+  }
+  g.tile(5, "_.__,___'__.____,__", t * 2);
+
+  final x = (cols - 8) ~/ 2 + (math.sin(t / 9) * 2).round();
+  // Zancada: se estira en el aire y recoge las patas al caer.
+  final step = t % 4;
+  final y = step < 2 ? 1 : 2;
+  final eyes = happy
+      ? '^.^'
+      : t % 26 < 2
+      ? '-.-'
+      : 'o.o';
+  if (step >= 2) g.put(x - 4, 4, step == 2 ? 'o .' : '. o');
+  g.art(x, y, [
+    '  /\\_/\\${happy ? ' *' : ''}',
+    '${step.isEven ? '~' : '-'}( $eyes )',
+    const [' _/   \\_', '  /   \\', '  \\ /', '  | |'][step],
+  ], cat: true);
+  return g;
+}
+
 void _cat(
   CatPlace place,
   AsciiGrid g,

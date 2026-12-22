@@ -3,9 +3,13 @@ import 'package:provider/provider.dart';
 
 import 'core/l10n/app_strings.dart';
 import 'core/l10n/language_controller.dart';
+import 'core/settings/app_settings.dart';
+import 'core/settings/options.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
+import 'features/tasks/presentation/pages/quick_page.dart';
 import 'features/tasks/presentation/pages/tasks_page.dart';
+import 'features/tasks/presentation/viewmodels/quick_mode.dart';
 import 'features/tasks/presentation/viewmodels/tasks_view_model.dart';
 import 'injection.dart';
 
@@ -58,6 +62,7 @@ class _BootstrapState extends State<_Bootstrap> {
             ChangeNotifierProvider(
               create: (_) => Injection.createThemeController(),
             ),
+            ChangeNotifierProvider(create: (_) => Injection.createQuickMode()),
             ChangeNotifierProvider(
               create: (_) => Injection.createLanguageController(),
             ),
@@ -79,19 +84,39 @@ class _BootstrapState extends State<_Bootstrap> {
               localizationsDelegates: [
                 AppStringsDelegate(context.watch<LanguageController>().locale),
               ],
-              // Tope al tamano de letra del sistema: mas alla de 1.3x las
+              // Se suma el tamano elegido en la app. Tope al tamano de letra del sistema: mas alla de 1.3x las
               // piezas de la interfaz ya no caben y se desbordan.
-              builder: (context, child) => MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: child!,
-              ),
-              home: const TasksPage(),
+              builder: (context, child) {
+                final media = MediaQuery.of(context);
+                final own = context.watch<AppSettings>().pick(Pick.textSize);
+                final scale = media.textScaler.scale(1) * own / 100;
+                return MediaQuery(
+                  data: media.copyWith(
+                    textScaler: TextScaler.linear(scale.clamp(0.75, 1.3)),
+                  ),
+                  child: child!,
+                );
+              },
+              home: const _Home(),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// La app normal, o solo el modo rapido mientras este activo.
+class _Home extends StatelessWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 600),
+    child: context.select<QuickMode, bool>((q) => q.active)
+        ? const QuickPage()
+        : const TasksPage(),
+  );
 }
 
 class _LoadingScreen extends StatelessWidget {

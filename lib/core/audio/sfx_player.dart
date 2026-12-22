@@ -33,17 +33,23 @@ class SfxPlayer {
 
   bool muted = false;
 
+  /// De 0 a 1.
+  double volume = 1;
+
+  /// Silencio temporal del modo rapido; no toca la preferencia [muted].
+  bool hushed = false;
+
   /// Genera de antemano un efecto pesado (la melodia de mision tarda un
   /// poco en sintetizarse) para que no haya pausa al reproducirlo.
   void preload(Sfx sfx) => _cache.putIfAbsent(sfx, () => _build(sfx));
 
   Future<void> play(Sfx sfx) async {
-    if (muted) return;
+    if (muted || hushed) return;
     try {
       final bytes = _cache.putIfAbsent(sfx, () => _build(sfx));
       final player = sfx == Sfx.mission ? _jingle : _player;
       await player.stop();
-      await player.play(BytesSource(bytes), ctx: _mix);
+      await player.play(BytesSource(bytes), volume: volume, ctx: _mix);
     } catch (_) {
       // Si el audio no esta disponible, no pasa nada.
     }

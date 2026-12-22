@@ -10,9 +10,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:apps/core/l10n/app_strings.dart';
+import 'package:apps/core/audio/sfx_player.dart';
 import 'package:apps/core/settings/app_icon.dart';
 import 'package:apps/core/settings/app_settings.dart';
 import 'package:apps/core/settings/cat_place.dart';
+import 'package:apps/core/settings/options.dart';
 import 'package:apps/core/theme/app_font.dart';
 import 'package:apps/core/theme/theme_controller.dart';
 import 'package:apps/features/missions/presentation/viewmodels/missions_view_model.dart';
@@ -20,7 +22,10 @@ import 'package:apps/features/missions/presentation/widgets/missions_sheet.dart'
 import 'package:apps/features/tasks/presentation/pages/settings_page.dart';
 import 'package:apps/features/tasks/presentation/pages/tasks_page.dart';
 import 'package:apps/features/tasks/presentation/viewmodels/tasks_view_model.dart';
+import 'package:apps/features/tasks/presentation/pages/quick_page.dart';
+import 'package:apps/features/tasks/presentation/viewmodels/quick_mode.dart';
 import 'package:apps/features/tasks/presentation/widgets/category_color_sheet.dart';
+import 'package:apps/features/tasks/presentation/pages/quick_setup_page.dart';
 import 'package:apps/main.dart';
 
 const _tabs = [
@@ -66,7 +71,7 @@ void main() {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       if (f.path.endsWith('app_strings.dart')) continue;
       for (final m in RegExp(
-        r"'((?:msg|mission|missions|settings|add|add_mode|display|empty|no_tabs|search|color|log|task|done|stat|font|cat)_[a-z_]+)'",
+        r"'((?:msg|mission|missions|settings|add|add_mode|display|empty|no_tabs|search|color|log|task|done|stat|font|cat|quick)_[a-z_]+)'",
       ).allMatches(f.readAsStringSync())) {
         used.add(m[1]!);
       }
@@ -75,8 +80,17 @@ void main() {
       used.addAll(['add_mode_${m.name}', 'add_mode_${m.name}_hint']);
     }
     used.addAll([for (final i in AppIcon.values) 'icon_${i.name}']);
+    used.addAll([
+      for (final f in Flag.values) 'opt_${f.name}',
+      for (final p in Pick.values) 'opt_${p.name}',
+    ]);
     for (final locale in AppLocale.values) {
       final s = AppStrings(locale);
+      for (final p in Pick.values) {
+        for (final v in p.choices) {
+          expect(p.label(s, v), isNot(matches('^(opt|place)_')));
+        }
+      }
       expect(used.where((k) => s.t(k) == k), isEmpty, reason: '$locale');
     }
   });
@@ -226,6 +240,9 @@ void main() {
       for (final name in [
         'General',
         'Respaldo',
+        'Modo rápido',
+        'Gato animado',
+        'Pantalla',
         'Icono',
         'Letra',
         'Tema',
@@ -312,6 +329,149 @@ void main() {
     for (final id in [1, 7]) {
       await vm.toggle(id);
     }
+
+    // Ajustes de pantalla.
+    settings.setPick(Pick.sort, 1);
+    expect(vm.visibleTasks.last.done, isTrue);
+    settings.setPick(Pick.sort, 3);
+    expect(vm.visibleTasks.first.id, 7);
+    settings.setFlag(Flag.hideDone, true);
+    expect(vm.visibleTasks.any((t) => t.done), isFalse);
+    settings.setPick(Pick.catPlace, 3);
+    expect(settings.place, CatPlace.desert);
+    for (final f in Flag.home) {
+      settings.setFlag(f, false);
+    }
+    settings.setPick(Pick.textSize, 130);
+    settings.setPick(Pick.categoryColumns, 1);
+    await _settle(tester);
+    expect(find.text('Misiones'), findsNothing);
+    settings.setFlag(Flag.categories, true);
+    await _settle(tester);
+    await _shot(tester, 'opt_minimal');
+    // Restablecer lo deja como venia.
+    settings.resetOptions();
+    await _settle(tester);
+    expect(find.text('Misiones'), findsOneWidget);
+    expect(settings.pick(Pick.textSize), 100);
+    openSettings(home());
+    await _settle(tester);
+    for (final (name, shot) in [
+      ('Pantalla', 'display'),
+      ('Gato animado', 'cat'),
+      ('Modo rápido', 'quick'),
+      ('General', 'general'),
+    ]) {
+      await tester.ensureVisible(find.text(name).first);
+      await _settle(tester);
+      await tester.tap(find.text(name).first);
+      await _settle(tester);
+      await _shot(tester, 'opt_$shot');
+    }
+    Navigator.of(tester.element(find.byType(SettingsPage))).pop();
+    await _settle(tester);
+
+    // Modo rapido con otros ajustes: 3 tareas, meta 100 %, una a la vez.
+    final custom = home().read<QuickMode>();
+    settings.setPick(Pick.quickMax, 3);
+    settings.setPick(Pick.quickGoal, 100);
+    settings.setPick(Pick.quickColor, 2);
+    settings.setPick(Pick.quickClock, 25);
+    settings.setFlag(Flag.quickOne, true);
+    custom.start(vm.tasks);
+    await _settle(tester);
+    await _settle(tester);
+    await _shot(tester, 'opt_quick_custom');
+    final three = custom.progressOf(vm.tasks).tasks.map((t) => t.id).toList();
+    expect(three, hasLength(3));
+    await vm.toggle(three[0]);
+    await vm.toggle(three[1]);
+    expect(custom.leave(vm.tasks), isFalse);
+    await vm.toggle(three[2]);
+    expect(custom.leave(vm.tasks), isTrue);
+    for (final id in three) {
+      await vm.toggle(id);
+    }
+    settings.resetOptions();
+    await _settle(tester);
+    await _settle(tester);
+
+    // Modo rapido: 6 pendientes, se sale con 4 (60 % redondeado arriba).
+    final quick = home().read<QuickMode>();
+    tester.view.physicalSize = const Size(960, 1700);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await _settle(tester);
+    vm.selectAll();
+    openQuickSetup(home());
+    await _settle(tester);
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await _settle(tester);
+    // Sin elegir nada no se puede empezar.
+    await tester.tap(find.text('Empezar'), warnIfMissed: false);
+    await _settle(tester);
+    expect(quick.active, isFalse);
+    // Con limite no deja elegir de mas.
+    settings.setPick(Pick.quickMax, 3);
+    await _settle(tester);
+    await tester.tap(find.text('Elegir todas'));
+    await _settle(tester);
+    expect(find.text('Elegidas: 3/3'), findsOneWidget);
+    await _shot(tester, 'quick_setup_max');
+    settings.setPick(Pick.quickMax, 0);
+    await _settle(tester);
+    // Una tarea escrita aqui queda elegida.
+    await tester.enterText(find.byType(TextField), 'Barrer');
+    await tester.tap(find.text('Añadir'));
+    await _settle(tester);
+    expect(find.text('Elegidas: 4'), findsOneWidget);
+    await _shot(tester, 'quick_setup');
+    await tester.tap(find.text('Barrer'));
+    await vm.remove(vm.tasks.firstWhere((t) => t.text == 'Barrer').id);
+    await _settle(tester);
+    await tester.tap(find.text('Elegir todas'));
+    await _settle(tester);
+    expect(find.text('Termina 4 de 6 para poder salir'), findsOneWidget);
+    await tester.tap(find.text('Empezar'));
+    await _settle(tester);
+    await _settle(tester);
+    expect(find.byType(TasksPage), findsNothing);
+    await _shot(tester, 'quick_black');
+    final sounds = audio.where((c) => c.method == 'setSourceBytes').length;
+    final all = quick.progressOf(vm.tasks).tasks.map((t) => t.id).toList();
+    expect(all, hasLength(6));
+    // Al volver a abrir la app sigue activo.
+    final prefs = await SharedPreferences.getInstance();
+    expect(QuickMode(prefs, SfxPlayer(), settings).active, isTrue);
+    for (final id in all.take(3)) {
+      await vm.toggle(id);
+    }
+    await _settle(tester);
+    await tester.tap(find.text('Volver a la normalidad'));
+    await _settle(tester);
+    expect(quick.leave(vm.tasks), isFalse);
+    expect(find.byType(QuickPage), findsOneWidget);
+    quick.setLight(true);
+    tester.view.physicalSize = const Size(960, 1700);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await _settle(tester);
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await _settle(tester);
+    await _shot(tester, 'quick_white');
+    await vm.toggle(all[3]);
+    await _settle(tester);
+    await _shot(tester, 'quick_free');
+    expect(audio.where((c) => c.method == 'setSourceBytes').length, sounds);
+    await tester.tap(find.text('Volver a la normalidad'));
+    await _settle(tester);
+    await _settle(tester);
+    expect(find.byType(QuickPage), findsNothing);
+    expect(find.byType(TasksPage), findsOneWidget);
+    for (final id in all.take(4)) {
+      await vm.toggle(id);
+    }
+    await _settle(tester);
 
     showCategoryColorSheet(home(), vm.tabs[1]);
     await _settle(tester);

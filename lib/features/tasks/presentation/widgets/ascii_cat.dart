@@ -15,7 +15,25 @@ class AsciiCat extends StatefulWidget {
     required this.moving,
     required this.color,
     required this.sceneColor,
-  });
+    this.speed = 1,
+  }) : running = false;
+
+  /// Version grande que corre sin parar (modo rapido).
+  const AsciiCat.running({
+    super.key,
+    required this.done,
+    required this.moving,
+    required this.color,
+    required this.sceneColor,
+    this.speed = 1,
+  }) : running = true,
+       place = CatPlace.field,
+       asleep = false;
+
+  final bool running;
+
+  /// 0 lento, 1 normal, 2 rapido.
+  final int speed;
 
   final CatPlace place;
   final int done;
@@ -30,8 +48,9 @@ class AsciiCat extends StatefulWidget {
 
 class _AsciiCatState extends State<AsciiCat>
     with SingleTickerProviderStateMixin {
-  static const _stepMs = 190;
-  static const _fontSize = 16.0;
+  int get _stepMs =>
+      (widget.running ? 95 : 190) * const [170, 100, 60][widget.speed] ~/ 100;
+  double get _fontSize => widget.running ? 27 : 16;
 
   late final Ticker _ticker = createTicker(_onTick);
 
@@ -86,13 +105,16 @@ class _AsciiCatState extends State<AsciiCat>
         builder: (context, box) {
           // VT323 es monoespaciada: cada letra mide 0.4 del tamano.
           final cols = box.maxWidth ~/ (_fontSize * 0.4);
-          final grid = drawScene(
-            widget.place,
-            cols,
-            _step,
-            asleep: widget.asleep,
-            happy: widget.moving && _step < _happyUntil,
-          );
+          final happy = widget.moving && _step < _happyUntil;
+          final grid = widget.running
+              ? drawRun(cols, _step, happy: happy)
+              : drawScene(
+                  widget.place,
+                  cols,
+                  _step,
+                  asleep: widget.asleep,
+                  happy: happy,
+                );
           return Text.rich(
             TextSpan(
               children: [
