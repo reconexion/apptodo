@@ -311,6 +311,46 @@ void main() {
     await tester.tap(find.text('¿En qué te enfocas?'));
     await _settle(tester);
     await _shot(tester, 'focus_sheet');
+    Finder inSheet(String text) =>
+        find.descendant(of: find.byType(FocusSheet), matching: find.text(text));
+    final search = find.descendant(
+      of: find.byType(FocusSheet),
+      matching: find.byType(TextField),
+    );
+    // Por texto, sin importar acentos ni mayusculas.
+    await tester.enterText(search, 'CAPITULO');
+    await _settle(tester);
+    expect(inSheet('Leer capítulo 4'), findsOneWidget);
+    expect(inSheet('Pagar internet'), findsNothing);
+    expect(inSheet('Semana de exámenes'), findsNothing);
+    // Por nombre de categoria.
+    await tester.enterText(search, 'ejercicio');
+    await _settle(tester);
+    expect(inSheet('Pagar internet'), findsOneWidget);
+    expect(inSheet('Comprar leche'), findsNothing);
+    await tester.enterText(search, 'zzz');
+    await _settle(tester);
+    expect(inSheet('sin coincidencias'), findsOneWidget);
+    // Tocando la categoria; el teclado abierto en pantalla chica cabe.
+    await tester.enterText(search, '');
+    await _settle(tester);
+    await tester.tap(inSheet('Carga Tel').first);
+    tester.view.physicalSize = const Size(960, 1700);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await _settle(tester);
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.resetViewInsets();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await _settle(tester);
+    expect(
+      inSheet('Ejercicio: banda local del tío Arnold en Chicago'),
+      findsOneWidget,
+    );
+    expect(inSheet('Comprar leche'), findsNothing);
+    await _shot(tester, 'focus_filter');
+    await tester.tap(inSheet('Todas'));
+    await _settle(tester);
     await tester.tap(
       find.descendant(
         of: find.byType(FocusSheet),

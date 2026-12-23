@@ -11,7 +11,10 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/gloss.dart';
 import '../../../../core/widgets/ui_kit.dart';
 import '../../../tasks/presentation/pages/quick_page.dart';
+import '../../../tasks/domain/entities/task.dart';
+import '../../../tasks/domain/entities/task_tab.dart';
 import '../../../tasks/presentation/viewmodels/tasks_view_model.dart';
+import '../../../tasks/presentation/widgets/category_bar.dart';
 import '../viewmodels/focus_mode.dart';
 import '../viewmodels/missions_view_model.dart';
 
@@ -296,8 +299,33 @@ Future<void> showFocusSheet(BuildContext context) => showModalBottomSheet<void>(
   builder: (_) => const FocusSheet(),
 );
 
-class FocusSheet extends StatelessWidget {
+/// Para buscar sin importar mayusculas ni acentos.
+String _plain(String text) {
+  const from = 'áéíóúü';
+  const to = 'aeiouu';
+  var out = text.trim().toLowerCase();
+  for (var i = 0; i < from.length; i++) {
+    out = out.replaceAll(from[i], to[i]);
+  }
+  return out;
+}
+
+class FocusSheet extends StatefulWidget {
   const FocusSheet({super.key});
+
+  @override
+  State<FocusSheet> createState() => _FocusSheetState();
+}
+
+class _FocusSheetState extends State<FocusSheet> {
+  final TextEditingController _search = TextEditingController();
+  int _tabId = kAllTabsId;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -305,22 +333,39 @@ class FocusSheet extends StatelessWidget {
     final t = context.t;
     final focus = context.watch<FocusMode>();
     final now = focus.now;
-    // Una mision sin tareas no tiene nada en que enfocarse.
+    final vm = context.watch<TasksViewModel>();
+    final q = _plain(_search.text);
+
+    List<TaskTab> tabsOf(Task task) =>
+        vm.tabs.where((tab) => task.tabIds.contains(tab.id)).toList();
+    // Escribir el nombre de una categoria tambien encuentra sus tareas.
+    bool matches(Task task) =>
+        _plain(task.text).contains(q) ||
+        tabsOf(task).any((tab) => _plain(tab.name).contains(q));
+    bool inTab(Task task) =>
+        _tabId == kAllTabsId || task.tabIds.contains(_tabId);
+
+    final tasks = vm.tasks
+        .where((t) => !t.done && inTab(t) && matches(t))
+        .toList();
+    // Una mision sale por su titulo o por alguna de sus tareas; sin
+    // pendientes no tiene nada en que enfocarse.
     final missions = context
         .watch<MissionsViewModel>()
         .active
-        .where((p) => p.pending.isNotEmpty)
-        .toList();
-    final tasks = context
-        .watch<TasksViewModel>()
-        .tasks
-        .where((t) => !t.done)
+        .where(
+          (p) => p.pending.any(
+            (t) =>
+                inTab(t) && (_plain(p.mission.title).contains(q) || matches(t)),
+          ),
+        )
         .toList();
 
     Widget option({
       required IconData icon,
       required String title,
       String? detail,
+      List<TaskTab> tabs = const [],
       required bool selected,
       required VoidCallback start,
     }) => Padding(
@@ -340,7 +385,18 @@ class FocusSheet extends StatelessWidget {
               children: [
                 Icon(icon, size: 22, color: selected ? c.accent : c.inkFaint),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: uiText(c, 20))),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: uiText(c, 20)),
+                      if (tabs.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        CategoryTags(tabs: tabs),
+                      ],
+                    ],
+                  ),
+                ),
                 if (detail != null) ...[
                   const SizedBox(width: 8),
                   Text(detail, style: uiText(c, 17, color: c.inkDim)),
@@ -369,25 +425,84 @@ class FocusSheet extends StatelessWidget {
           start: () => focus.startMission(p.mission.id),
         ),
       if (tasks.isNotEmpty) label(t.t('focus_tasks')),
+      if (missions.isEmpty && tasks.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+            t.t('empty_search_title'),
+            textAlign: TextAlign.center,
+            style: uiText(c, 20, color: c.inkDim),
+          ),
+        ),
     ];
+    final tabs = vm.tabs.where((tab) => vm.countIn(tab.id).pending > 0);
 
-    return UiSheet(
-      title: t.t('focus_pick'),
-      child: ListView.builder(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: head.length + tasks.length,
-        itemBuilder: (context, i) {
-          if (i < head.length) return head[i];
-          final task = tasks[i - head.length];
-          return option(
-            icon: Icons.radio_button_unchecked_rounded,
-            title: task.text,
-            selected:
-                now != null && now.mission == null && now.task.id == task.id,
-            start: () => focus.startTask(task.id),
-          );
-        },
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: UiSheet(
+        title: t.t('focus_pick'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: UiField(
+                controller: _search,
+                hint: t.t('focus_search'),
+                icon: Icons.search_rounded,
+                action: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            if (tabs.isNotEmpty)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: Row(
+                  children: [
+                    CategoryChip(
+                      name: t.t('all_tab'),
+                      active: _tabId == kAllTabsId,
+                      onTap: () => setState(() => _tabId = kAllTabsId),
+                    ),
+                    for (final tab in tabs) ...[
+                      const SizedBox(width: 8),
+                      CategoryChip(
+                        name: tab.name,
+                        color: tab.color,
+                        font: tab.font,
+                        active: _tabId == tab.id,
+                        onTap: () => setState(() => _tabId = tab.id),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                itemCount: head.length + tasks.length,
+                itemBuilder: (context, i) {
+                  if (i < head.length) return head[i];
+                  final task = tasks[i - head.length];
+                  return option(
+                    icon: Icons.radio_button_unchecked_rounded,
+                    title: task.text,
+                    tabs: tabsOf(task),
+                    selected:
+                        now != null &&
+                        now.mission == null &&
+                        now.task.id == task.id,
+                    start: () => focus.startTask(task.id),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
