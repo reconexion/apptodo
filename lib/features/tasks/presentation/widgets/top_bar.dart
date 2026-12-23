@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/kaomoji/kanji.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_font.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/ui_kit.dart';
@@ -23,7 +24,7 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final t = context.t;
-    final tab = isWii(context) && !c.flat && !c.xbox;
+    final tab = isWii(context) && !c.flat && !c.xbox && !c.gothic;
 
     final title = FittedBox(
       fit: BoxFit.scaleDown,
@@ -32,7 +33,9 @@ class TopBar extends StatelessWidget {
         children: [
           Text(
             t.t('brand'),
-            style: uiText(c, 31, color: c.xbox ? c.accent : c.ink),
+            style: c.gothic
+                ? uiText(c, 42, font: AppFont.pirata)
+                : uiText(c, 31, color: c.xbox ? c.accent : c.ink),
           ),
           const SizedBox(width: 8),
           Kanji('予定', size: 13, color: c.inkFaint),

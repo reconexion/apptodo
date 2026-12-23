@@ -9,6 +9,7 @@ enum Flag {
   cat(true),
   stats(true),
   missions(true),
+  focus(true),
   quick(true),
   categories(true),
   kanji(true),
@@ -34,6 +35,7 @@ enum Flag {
     cat,
     stats,
     missions,
+    focus,
     quick,
     categories,
     kanji,
@@ -45,6 +47,7 @@ enum Pick {
   textSize([85, 100, 115, 130], 100),
   categoryMax([4, 6, 10, 0], 6),
   categoryColumns([1, 2], 2),
+  categoryNav([0, 1, 2], 0),
   sort([0, 1, 2, 3], 0),
   volume([25, 50, 75, 100], 100),
   catPlace([0, 1, 2, 3, 4, 5, 6, 7], 0),
@@ -68,6 +71,7 @@ enum Pick {
     textSize || volume || quickGoal => '$value%',
     categoryMax || quickMax => value == 0 ? t.t('opt_all') : '$value',
     categoryColumns => '$value',
+    categoryNav => t.t('opt_nav_$value'),
     sort => t.t('opt_sort_$value'),
     catPlace =>
       value == 0

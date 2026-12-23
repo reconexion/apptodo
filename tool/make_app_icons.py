@@ -29,11 +29,21 @@ ICONS = {
     "nyan": ("assets/cat.png", None),
     "anime": ("assets/anime.png", None),
     "simple": ("assets/icon/iconosimple.png", None),
+    "gothic": ("assets/gotico.jpg", None),
+    "fear": ("assets/icon/miedo.jpg", None),
+    "panda": ("assets/icon/panda.jpg", None),
 }
 DEFAULT = "cat"
 
 # Parte de cada orilla que se recorta, para imagenes que ya traen marco.
 CROP = {"nyan": 0.04}
+
+# Cuadro (izq, arriba, der, abajo) para imagenes que no son cuadradas.
+BOX = {
+    "gothic": (0, 10, 736, 746),
+    "fear": (3, 0, 732, 729),
+    "panda": (66, 12, 566, 512),
+}
 
 
 def adaptive(img):
@@ -73,6 +83,8 @@ def save(img, path):
 
 for name, (source, layer) in ICONS.items():
     image = Image.open(ROOT / source)
+    if name in BOX:
+        image = image.crop(BOX[name])
     cut = int(image.width * CROP.get(name, 0))
     image = image.crop((cut, cut, image.width - cut, image.height - cut))
     full = Image.open(ROOT / layer).convert("RGB") if layer else adaptive(image)

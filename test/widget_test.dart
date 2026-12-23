@@ -18,6 +18,8 @@ import 'package:apps/core/settings/options.dart';
 import 'package:apps/core/theme/app_font.dart';
 import 'package:apps/core/theme/theme_controller.dart';
 import 'package:apps/features/missions/presentation/viewmodels/missions_view_model.dart';
+import 'package:apps/features/missions/presentation/viewmodels/focus_mode.dart';
+import 'package:apps/features/missions/presentation/widgets/focus_bar.dart';
 import 'package:apps/features/missions/presentation/widgets/missions_sheet.dart';
 import 'package:apps/features/tasks/presentation/pages/settings_page.dart';
 import 'package:apps/features/tasks/presentation/pages/tasks_page.dart';
@@ -71,7 +73,7 @@ void main() {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       if (f.path.endsWith('app_strings.dart')) continue;
       for (final m in RegExp(
-        r"'((?:msg|mission|missions|settings|add|add_mode|display|empty|no_tabs|search|color|log|task|done|stat|font|cat|quick)_[a-z_]+)'",
+        r"'((?:msg|mission|missions|settings|add|add_mode|display|empty|no_tabs|search|color|log|task|done|stat|font|cat|quick|focus|category)_[a-z_]+)'",
       ).allMatches(f.readAsStringSync())) {
         used.add(m[1]!);
       }
@@ -138,6 +140,16 @@ void main() {
       ('SpaceMono', ['SpaceMono-Regular', 'SpaceMono-Bold']),
       ('ShareTechMono', ['ShareTechMono-Regular']),
       ('CourierPrime', ['CourierPrime-Regular', 'CourierPrime-Bold']),
+      ('PirataOne', ['PirataOne-Regular']),
+      ('FiraMono', ['FiraMono-Medium']),
+      ('PressStart2P', ['PressStart2P-Regular']),
+      ('Silkscreen', ['Silkscreen-Regular']),
+      ('SpecialElite', ['SpecialElite-Regular']),
+      ('Audiowide', ['Audiowide-Regular']),
+      ('PatrickHand', ['PatrickHand-Regular']),
+      ('ComicNeue', ['ComicNeue-Bold']),
+      ('MedievalSharp', ['MedievalSharp']),
+      ('Creepster', ['Creepster-Regular']),
       ('Archivo', ['Archivo-SemiBold', 'Archivo-ExtraBold']),
     ]) {
       final loader = FontLoader(family);
@@ -219,6 +231,75 @@ void main() {
     expect((ctx.arguments as Map)['audioFocus'], 0);
     await vm.toggle(4);
 
+    // Flechas: dan la vuelta y la del centro abre la lista.
+    settings.setPick(Pick.categoryNav, 1);
+    vm.selectAll();
+    await _settle(tester);
+    await tester.tap(find.bySemanticsLabel('Categoría anterior'));
+    await _settle(tester);
+    expect(vm.activeTabId, 6);
+    await tester.tap(find.bySemanticsLabel('Categoría siguiente'));
+    await _settle(tester);
+    expect(vm.isAllSelected, isTrue);
+    await tester.tap(find.bySemanticsLabel('Categoría siguiente'));
+    await _settle(tester);
+    expect(vm.activeTabId, 1);
+    expect(find.text('Casa'), findsNothing);
+    await _shot(tester, 'nav_arrows');
+    await tester.tap(find.text('Esta Semana').first);
+    await _settle(tester);
+    await tester.tap(find.text('Casa'));
+    await _settle(tester);
+    expect(vm.activeTabId, 4);
+    settings.setPick(Pick.categoryNav, 2);
+    await _settle(tester);
+    await _shot(tester, 'nav_both');
+    settings.setPick(Pick.categoryNav, 0);
+
+    // Misiones: se ven sus pendientes y se puede enfocar una.
+    final focus = home().read<FocusMode>();
+    vm.selectTab(2);
+    showMissionsSheet(home());
+    await _settle(tester);
+    expect(find.text('Mejorar Pendientes'), findsOneWidget);
+    await tester.tap(find.text('Enfocarme'));
+    await _settle(tester);
+    expect(find.byType(MissionsSheet), findsNothing);
+    expect(focus.now?.task.id, 1);
+    expect(find.text('Mejorar Pendientes'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pasar a otra tarea'));
+    await _settle(tester);
+    expect(focus.now?.task.id, 7);
+    // Sobrevive a cerrar la app.
+    final saved = await SharedPreferences.getInstance();
+    final reopened = FocusMode(saved, vm, missions);
+    expect(reopened.now?.task.id, 7);
+    reopened.dispose();
+    // Al terminar una avanza a la que falta.
+    await tester.tap(find.bySemanticsLabel('Marcar como hecha'));
+    await _settle(tester);
+    expect(focus.now?.task.id, 1);
+    await vm.toggle(7);
+    // Una tarea suelta: al completarla se suelta el enfoque.
+    focus.startTask(4);
+    await _settle(tester);
+    await vm.toggle(4);
+    expect(focus.now, isNull);
+    await vm.toggle(4);
+    expect(focus.now, isNull);
+    await _settle(tester);
+    await tester.tap(find.text('¿En qué te enfocas?'));
+    await _settle(tester);
+    await _shot(tester, 'focus_sheet');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FocusSheet),
+        matching: find.text('Semana de exámenes'),
+      ),
+    );
+    await _settle(tester);
+    expect(focus.missionId, 1);
+
     for (final p in theme.available) {
       theme.select(p);
       vm.selectAll();
@@ -292,12 +373,15 @@ void main() {
       await _settle(tester);
     }
 
+    focus.stop();
+
     // Cada letra cabe en pantalla chica con texto grande.
     tester.view.physicalSize = const Size(960, 1700);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     for (final f in ['', for (final f in AppFont.all) f.id]) {
       theme.selectFont(f);
       await _settle(tester);
+      if (f.isNotEmpty) await _shot(tester, 'font_$f');
     }
     tester.view.physicalSize = const Size(1080, 2340);
     tester.platformDispatcher.clearTextScaleFactorTestValue();

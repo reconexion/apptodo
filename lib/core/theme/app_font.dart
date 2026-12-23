@@ -41,6 +41,14 @@ class AppFont {
     weight: FontWeight.w700,
   );
 
+  /// Letra gotica, la del tema Gotico.
+  static const pirata = AppFont(
+    'pirata',
+    'Pirata One',
+    'PirataOne',
+    scale: 0.95,
+  );
+
   /// Las de terminal van primero.
   static const all = [
     jetbrains,
@@ -57,6 +65,28 @@ class AppFont {
     AppFont('courier', 'Courier Prime', 'CourierPrime', scale: 0.78),
     nunito,
     archivo,
+    pirata,
+    AppFont(
+      'firamono',
+      'Fira Mono',
+      'FiraMono',
+      scale: 0.72,
+      weight: FontWeight.w500,
+    ),
+    AppFont('press', 'Press Start 2P', 'PressStart2P', scale: 0.5),
+    AppFont('silkscreen', 'Silkscreen', 'Silkscreen', scale: 0.68),
+    AppFont('elite', 'Special Elite', 'SpecialElite', scale: 0.77),
+    AppFont('audiowide', 'Audiowide', 'Audiowide', scale: 0.72),
+    AppFont('patrick', 'Patrick Hand', 'PatrickHand', scale: 0.95),
+    AppFont(
+      'comic',
+      'Comic Neue',
+      'ComicNeue',
+      scale: 0.85,
+      weight: FontWeight.w700,
+    ),
+    AppFont('medieval', 'MedievalSharp', 'MedievalSharp', scale: 0.82),
+    AppFont('creepster', 'Creepster', 'Creepster', scale: 0.8),
   ];
 
   /// null si [id] esta vacio o ya no existe.

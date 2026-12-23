@@ -11,7 +11,10 @@ enum AppIcon {
   white,
   nyan,
   anime,
-  simple;
+  simple,
+  gothic,
+  fear,
+  panda;
 
   String get preview => 'assets/icon/preview/$name.png';
 }

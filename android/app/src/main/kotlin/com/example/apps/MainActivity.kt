@@ -10,7 +10,7 @@ class MainActivity : FlutterActivity() {
     // Cada icono es un activity-alias del manifiesto: "Icon_" + nombre.
     private val icons = listOf(
         "cat", "computer", "amber", "green", "blue", "white", "nyan", "anime",
-        "simple",
+        "simple", "gothic", "fear", "panda",
     )
 
     /** Icono elegido que se aplica al salir de la app. */

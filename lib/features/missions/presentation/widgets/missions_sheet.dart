@@ -6,10 +6,15 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/gloss.dart';
 import '../pages/mission_editor_page.dart';
+import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
+import '../../../tasks/domain/entities/task.dart';
+import '../../../tasks/presentation/viewmodels/tasks_view_model.dart';
+import '../viewmodels/focus_mode.dart';
 import '../viewmodels/missions_view_model.dart';
 import '../../../../core/widgets/ui_kit.dart';
 
-/// Lista de misiones, desde abajo. Tocar una la edita.
+/// Lista de misiones, desde abajo. Tocar una muestra sus tareas.
 Future<void> showMissionsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -29,6 +34,27 @@ class MissionsSheet extends StatefulWidget {
 class _MissionsSheetState extends State<MissionsSheet> {
   String _message = '';
   bool _error = false;
+
+  /// Orden al abrir: marcar tareas no debe mover las tarjetas de lugar.
+  late final List<int> _order;
+
+  /// Mision con sus tareas a la vista.
+  int? _open;
+
+  @override
+  void initState() {
+    super.initState();
+    // Activas primero, completadas al final.
+    final list = context.read<MissionsViewModel>().missions
+      ..sort((a, b) {
+        if (a.complete != b.complete) return a.complete ? 1 : -1;
+        return b.ratio.compareTo(a.ratio);
+      });
+    _order = [for (final p in list) p.mission.id];
+    _open =
+        context.read<FocusMode>().missionId ??
+        list.where((p) => !p.complete).firstOrNull?.mission.id;
+  }
 
   void _say(String text, {bool error = false}) {
     if (!mounted) return;
@@ -67,12 +93,13 @@ class _MissionsSheetState extends State<MissionsSheet> {
     final c = context.palette;
     final t = context.t;
     final vm = context.watch<MissionsViewModel>();
-    // Activas primero, completadas al final.
+    // Las nuevas dan -1 y quedan arriba.
     final list = vm.missions
-      ..sort((a, b) {
-        if (a.complete != b.complete) return a.complete ? 1 : -1;
-        return b.ratio.compareTo(a.ratio);
-      });
+      ..sort(
+        (a, b) => _order
+            .indexOf(a.mission.id)
+            .compareTo(_order.indexOf(b.mission.id)),
+      );
 
     return UiSheet(
       title: t.t('missions_entry'),
@@ -90,7 +117,10 @@ class _MissionsSheetState extends State<MissionsSheet> {
           for (final p in list) ...[
             _MissionCard(
               progress: p,
-              onTap: () => openMissionEditor(context, missionId: p.mission.id),
+              open: _open == p.mission.id,
+              onTap: () => setState(
+                () => _open = _open == p.mission.id ? null : p.mission.id,
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -165,9 +195,16 @@ class _Empty extends StatelessWidget {
 }
 
 class _MissionCard extends StatelessWidget {
-  const _MissionCard({required this.progress, required this.onTap});
+  const _MissionCard({
+    required this.progress,
+    required this.open,
+    required this.onTap,
+  });
 
   final MissionProgress progress;
+
+  /// Muestra sus tareas y las acciones.
+  final bool open;
   final VoidCallback onTap;
 
   @override
@@ -220,6 +257,11 @@ class _MissionCard extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(width: 4),
+              Icon(
+                open ? Icons.expand_less : Icons.expand_more,
+                color: c.inkFaint,
+              ),
             ],
           ),
           if (m.description.isNotEmpty) ...[
@@ -241,6 +283,7 @@ class _MissionCard extends StatelessWidget {
             }),
             style: uiText(c, 15, color: c.inkFaint),
           ),
+          if (open) ..._details(context),
         ],
       ),
     );
@@ -252,5 +295,99 @@ class _MissionCard extends StatelessWidget {
             onTap: onTap,
             child: card,
           );
+  }
+
+  List<Widget> _details(BuildContext context) {
+    final c = context.palette;
+    final t = context.t;
+    final pending = progress.pending;
+    final focus = context.watch<FocusMode>();
+    final focused = focus.now != null && focus.missionId == progress.mission.id;
+
+    return [
+      const SizedBox(height: 12),
+      if (pending.isNotEmpty) ...[
+        Text(t.t('mission_pending'), style: uiText(c, 18, color: c.inkDim)),
+        const SizedBox(height: 2),
+      ],
+      for (final task in [...pending, ...progress.tasks.where((t) => t.done)])
+        _TaskRow(task),
+      const SizedBox(height: 10),
+      if (pending.isNotEmpty &&
+          context.watch<AppSettings>().on(Flag.focus)) ...[
+        UiButton(
+          label: t.t(focused ? 'focus_active' : 'focus_start'),
+          icon: Icons.center_focus_strong_rounded,
+          onTap: () {
+            if (!focused) focus.startMission(progress.mission.id);
+            Navigator.of(context).pop();
+          },
+        ),
+        const SizedBox(height: 10),
+      ],
+      UiButton(
+        secondary: true,
+        label: t.t('mission_edit'),
+        icon: Icons.edit_rounded,
+        onTap: () => openMissionEditor(context, missionId: progress.mission.id),
+      ),
+    ];
+  }
+}
+
+/// Tarea dentro de una mision; tocarla la marca.
+class _TaskRow extends StatelessWidget {
+  const _TaskRow(this.task);
+
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        checked: task.done,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => context.read<TasksViewModel>().toggle(task.id),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                Icon(
+                  task.done
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 22,
+                  color: task.done ? c.accent : c.inkDim,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(
+                      task.text,
+                      style:
+                          uiText(
+                            c,
+                            19,
+                            color: task.done ? c.inkFaint : c.ink,
+                          ).copyWith(
+                            decoration: task.done
+                                ? TextDecoration.lineThrough
+                                : TextDecoration.none,
+                            decorationColor: c.inkFaint,
+                          ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

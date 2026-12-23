@@ -60,6 +60,7 @@ class CategoryBar extends StatelessWidget {
     required this.onSelect,
     this.max = 6,
     this.columns = 2,
+    this.nav = 0,
   });
 
   final List<TaskTab> tabs;
@@ -72,6 +73,38 @@ class CategoryBar extends StatelessWidget {
   final int max;
 
   final int columns;
+
+  /// 0 cuadricula, 1 flechas, 2 ambas (ver Pick.categoryNav).
+  final int nav;
+
+  /// Un lugar a la izquierda o derecha, dando la vuelta al llegar al final.
+  void _step(int by) {
+    final ids = [kAllTabsId, for (final t in tabs) t.id];
+    onSelect(ids[(ids.indexOf(activeId) + by) % ids.length]);
+  }
+
+  Widget _arrows(BuildContext context, Widget current) => Row(
+    children: [
+      UiIconButton(
+        icon: Icons.chevron_left_rounded,
+        label: context.t.t('category_prev'),
+        onTap: () => _step(-1),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: KeyedSubtree(key: ValueKey(activeId), child: current),
+        ),
+      ),
+      const SizedBox(width: 8),
+      UiIconButton(
+        icon: Icons.chevron_right_rounded,
+        label: context.t.t('category_next'),
+        onTap: () => _step(1),
+      ),
+    ],
+  );
 
   bool get _overflows => max > 0 && tabs.length > max;
 
@@ -105,16 +138,50 @@ class CategoryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget cell(int id, String name, String kanji, int? color, String font) =>
-        CategoryCell(
-          font: font,
-          name: name,
-          kanji: kanji,
-          color: color,
-          count: countOf(id),
-          active: id == activeId,
-          onTap: () => onSelect(id),
-        );
+    Widget cell(
+      int id,
+      String name,
+      String kanji,
+      int? color,
+      String font, {
+      VoidCallback? onTap,
+    }) => CategoryCell(
+      font: font,
+      name: name,
+      kanji: kanji,
+      color: color,
+      count: countOf(id),
+      active: id == activeId,
+      onTap: onTap ?? () => onSelect(id),
+    );
+
+    // La del centro abre la lista completa.
+    Widget arrows() {
+      void open() => _openAll(context);
+      final tab = tabs.where((t) => t.id == activeId).firstOrNull;
+      return _arrows(
+        context,
+        tab == null
+            ? cell(
+                kAllTabsId,
+                context.t.t('all_tab'),
+                '全',
+                null,
+                '',
+                onTap: open,
+              )
+            : cell(
+                tab.id,
+                tab.name,
+                kanjiFor(tab.name, tab.id),
+                tab.color,
+                tab.font,
+                onTap: open,
+              ),
+      );
+    }
+
+    if (nav == 1) return arrows();
 
     final all = cell(kAllTabsId, context.t.t('all_tab'), '全', null, '');
     final cells = [
@@ -147,6 +214,7 @@ class CategoryBar extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (nav == 2) ...[arrows(), const SizedBox(height: 12)],
             for (final (i, row) in rows.indexed) ...[
               if (i > 0) const SizedBox(height: 8),
               IntrinsicHeight(
@@ -208,9 +276,12 @@ class _CategorySheetState extends State<CategorySheet> {
     final c = context.palette;
     final t = context.t;
     final q = _search.text.trim().toLowerCase();
-    final found = widget.tabs
-        .where((tab) => tab.name.toLowerCase().contains(q))
-        .toList();
+    final all = t.t('all_tab');
+    // null es "Todas".
+    final found = <TaskTab?>[
+      if (all.toLowerCase().contains(q)) null,
+      ...widget.tabs.where((tab) => tab.name.toLowerCase().contains(q)),
+    ];
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -245,14 +316,15 @@ class _CategorySheetState extends State<CategorySheet> {
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, i) {
                   final tab = found[i];
+                  final id = tab?.id ?? kAllTabsId;
                   return CategoryCell(
-                    name: tab.name,
-                    kanji: kanjiFor(tab.name, tab.id),
-                    color: tab.color,
-                    font: tab.font,
-                    count: widget.countOf(tab.id),
-                    active: tab.id == widget.activeId,
-                    onTap: () => Navigator.of(context).pop(tab.id),
+                    name: tab?.name ?? all,
+                    kanji: tab == null ? '全' : kanjiFor(tab.name, id),
+                    color: tab?.color,
+                    font: tab?.font ?? '',
+                    count: widget.countOf(id),
+                    active: id == widget.activeId,
+                    onTap: () => Navigator.of(context).pop(id),
                   );
                 },
               ),

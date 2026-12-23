@@ -7,6 +7,7 @@ import 'core/settings/app_settings.dart';
 import 'core/settings/options.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
+import 'features/missions/presentation/viewmodels/missions_view_model.dart';
 import 'features/tasks/presentation/pages/quick_page.dart';
 import 'features/tasks/presentation/pages/tasks_page.dart';
 import 'features/tasks/presentation/viewmodels/quick_mode.dart';
@@ -74,6 +75,12 @@ class _BootstrapState extends State<_Bootstrap> {
               create: (context) => Injection.createMissionsViewModel(
                 context.read<TasksViewModel>(),
               )..load(),
+            ),
+            ChangeNotifierProvider(
+              create: (context) => Injection.createFocusMode(
+                context.read<TasksViewModel>(),
+                context.read<MissionsViewModel>(),
+              ),
             ),
           ],
           child: Builder(

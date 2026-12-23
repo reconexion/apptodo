@@ -134,6 +134,42 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".Icon_gothic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gothic"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Icon_fear"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_fear"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Icon_panda"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_panda"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

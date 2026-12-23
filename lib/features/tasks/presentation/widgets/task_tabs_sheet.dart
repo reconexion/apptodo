@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
 import '../../../../core/theme/app_font.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/ui_kit.dart';
+import '../../../missions/presentation/viewmodels/focus_mode.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_tab.dart';
 import '../viewmodels/tasks_view_model.dart';
@@ -133,6 +136,18 @@ class TaskTabsSheet extends StatelessWidget {
                     },
                   ),
                 ),
+                if (!task.done &&
+                    context.watch<AppSettings>().on(Flag.focus)) ...[
+                  const SizedBox(height: 12),
+                  UiButton(
+                    label: t.t('focus_task'),
+                    icon: Icons.center_focus_strong_rounded,
+                    onTap: () {
+                      context.read<FocusMode>().startTask(task.id);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                ],
               ],
             ),
           ),

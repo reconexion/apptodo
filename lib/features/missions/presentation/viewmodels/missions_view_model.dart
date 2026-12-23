@@ -21,6 +21,12 @@ class MissionProgress {
   /// Solo las tareas que todavia existen.
   final List<Task> tasks;
 
+  /// Lo que falta por hacer.
+  List<Task> get pending => [
+    for (final t in tasks)
+      if (!t.done) t,
+  ];
+
   int get total => tasks.length;
   int get done => tasks.where((t) => t.done).length;
   double get ratio => total == 0 ? 0 : done / total;
@@ -63,6 +69,7 @@ class MissionsViewModel extends ChangeNotifier {
 
   List<Mission> _missions = const [];
   bool _loaded = false;
+  bool get loaded => _loaded;
 
   /// Tareas hechas por mision en la ultima revision; sirve para saber si
   /// la mision se completo porque se marco una tarea (y no por borrar una).

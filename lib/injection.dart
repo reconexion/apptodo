@@ -9,6 +9,7 @@ import 'features/missions/data/repositories/mission_repository_impl.dart';
 import 'features/missions/domain/repositories/mission_repository.dart';
 import 'features/missions/domain/services/mission_backup_codec.dart';
 import 'features/missions/domain/usecases/manage_missions.dart';
+import 'features/missions/presentation/viewmodels/focus_mode.dart';
 import 'features/missions/presentation/viewmodels/missions_view_model.dart';
 import 'features/tasks/data/datasources/task_local_data_source.dart';
 import 'features/tasks/data/repositories/task_repository_impl.dart';
@@ -49,6 +50,11 @@ class Injection {
   }
 
   static QuickMode createQuickMode() => QuickMode(_prefs, _sfx, settings);
+
+  static FocusMode createFocusMode(
+    TasksViewModel tasks,
+    MissionsViewModel missions,
+  ) => FocusMode(_prefs, tasks, missions);
 
   static ThemeController createThemeController() => ThemeController(_prefs);
 

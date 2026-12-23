@@ -223,6 +223,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 10),
           _label(t.t('settings_show')),
           for (final f in Flag.home) FlagTile(f),
+          const PickTile(Pick.categoryNav),
           const PickTile(Pick.categoryMax),
           const PickTile(Pick.categoryColumns),
           const PickTile(Pick.sort),

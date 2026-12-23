@@ -12,11 +12,13 @@ class AppFonts {
 
   static UiStyle _style = UiStyle.wii;
   static bool _xbox = false;
+  static bool _gothic = false;
   static AppFont? _choice = AppFont.jetbrains;
 
   static void use(AppPalette p, AppFont? choice) {
     _style = p.style;
     _xbox = p.xbox;
+    _gothic = p.gothic;
     _choice = choice;
   }
 
@@ -27,6 +29,8 @@ class AppFonts {
       _choice ??
       (_style != UiStyle.wii
           ? AppFont.vt323
+          : _gothic
+          ? AppFont.pirata
           : _xbox
           ? AppFont.archivo
           : AppFont.nunito);

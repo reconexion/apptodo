@@ -9,12 +9,14 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/widgets/ui_kit.dart';
 import '../../../missions/presentation/viewmodels/missions_view_model.dart';
+import '../../../missions/presentation/widgets/focus_bar.dart';
 import '../../../missions/presentation/widgets/mission_celebration.dart';
 import '../../../missions/presentation/widgets/missions_entry.dart';
 import '../../domain/entities/task.dart';
 import '../viewmodels/tasks_view_model.dart';
 import '../widgets/add_task_row.dart';
 import '../widgets/category_bar.dart';
+import '../widgets/gothic_backdrop.dart';
 import '../widgets/orb_backdrop.dart';
 import '../widgets/quick_entry.dart';
 import '../widgets/retro/chassis.dart' as retro;
@@ -122,8 +124,9 @@ class _TasksPageState extends State<TasksPage> {
           onChanged: vm.search,
         ),
       ],
+      if (c.gothic) const GothicSkyline(),
       if (settings.on(Flag.summary)) ...[
-        const SizedBox(height: 16),
+        if (!c.gothic) const SizedBox(height: 16),
         SummaryCard(
           pending: vm.pending,
           total: vm.tasks.length,
@@ -157,6 +160,7 @@ class _TasksPageState extends State<TasksPage> {
           countOf: vm.countIn,
           max: settings.pick(Pick.categoryMax),
           columns: settings.pick(Pick.categoryColumns),
+          nav: settings.pick(Pick.categoryNav),
           onSelect: (id) {
             _search.clear();
             vm.selectTab(id);
@@ -200,7 +204,13 @@ class _TasksPageState extends State<TasksPage> {
 
     // Todo va en un solo scroll: asi nada se desborda al abrir el teclado
     // ni en pantallas chicas o con letra grande.
-    final content = SafeArea(
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    // Con el teclado abierto se quita para dejarle lugar a la lista.
+    final focusBar =
+        settings.on(Flag.focus) &&
+        vm.pending > 0 &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+    final list = SafeArea(
       bottom: false,
       child: Center(
         child: ConstrainedBox(
@@ -222,7 +232,7 @@ class _TasksPageState extends State<TasksPage> {
                   16,
                   0,
                   16,
-                  24 + MediaQuery.paddingOf(context).bottom,
+                  24 + (focusBar ? 0 : safeBottom),
                 ),
                 sliver: SliverList.separated(
                   itemCount: visible.length,
@@ -236,12 +246,28 @@ class _TasksPageState extends State<TasksPage> {
       ),
     );
 
+    final content = Column(
+      children: [
+        Expanded(child: list),
+        if (focusBar)
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 6, 16, 12 + safeBottom),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 488),
+              child: const FocusBar(),
+            ),
+          ),
+      ],
+    );
+
     return MissionCelebrationHost(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay.copyWith(statusBarColor: Colors.transparent),
         child: Scaffold(
           body: c.flat
               ? content
+              : c.gothic
+              ? GothicBackdrop(child: content)
               : c.xbox
               ? OrbBackdrop(child: content)
               : isWii(context)
@@ -292,7 +318,7 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
 
-    return Padding(
+    final body = Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
         children: [
@@ -311,5 +337,7 @@ class _Notice extends StatelessWidget {
         ],
       ),
     );
+    // Sobre las siluetas negras del fondo gotico no se leeria.
+    return c.gothic ? UiPanel(child: body) : body;
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'thorn_frame.dart';
 
 /// Pieza brillante estilo menu de consola: degradado vertical, borde
 /// fino, reflejo blanco en la mitad superior y sombra suave abajo.
@@ -51,6 +52,24 @@ class Gloss extends StatelessWidget {
           border: Border.all(color: border ?? c.edge),
         ),
         child: child,
+      );
+    }
+
+    if (c.gothic) {
+      return CustomPaint(
+        foregroundPainter: ThornFrame(c.edge),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: padding,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [topColor, bottomColor],
+            ),
+          ),
+          child: child,
+        ),
       );
     }
 
