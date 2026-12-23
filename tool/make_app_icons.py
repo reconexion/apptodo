@@ -33,6 +33,10 @@ ICONS = {
     "fear": ("assets/icon/miedo.jpg", None),
     "panda": ("assets/icon/panda.jpg", None),
     "happy": ("assets/icon/iconozzz.jpg", None),
+    "nekodark": ("assets/icon/gato.png", None),
+    "nekolight": ("assets/icon/gatob.png", None),
+    "nekoflag": ("assets/icon/gatoia.jpeg", None),
+    "nekoflagdark": ("assets/icon/gatoianegro.jpeg", None),
 }
 DEFAULT = "cat"
 
@@ -52,10 +56,14 @@ BOX = {
 CORNERS = {"happy": 0.21}
 
 
-def adaptive(img):
+# Margen extra (de 432) para que un icono redondo no corte la imagen.
+MARGIN = {"nekodark": 20, "nekolight": 20, "nekoflag": 20, "nekoflagdark": 20}
+
+
+def adaptive(img, margin=0):
     """Android solo muestra el centro (72 de 108): la imagen va ahi y sus
     orillas se estiran para rellenar lo que sobra."""
-    size, pad = 432, 72
+    size, pad = 432, 72 + margin
     inner = size - pad * 2
     img = img.convert("RGB").resize((inner, inner), Image.LANCZOS)
     out = Image.new("RGB", (size, size))
@@ -108,7 +116,7 @@ for name, (source, layer) in ICONS.items():
     image = image.crop((cut, cut, image.width - cut, image.height - cut))
     if name in CORNERS:
         image = fill_corners(image, CORNERS[name])
-    full = Image.open(ROOT / layer).convert("RGB") if layer else adaptive(image)
+    full = Image.open(ROOT / layer).convert("RGB") if layer else adaptive(image, MARGIN.get(name, 0))
     res = "ic_launcher" if name == DEFAULT else f"ic_launcher_{name}"
     for density, scale in DENSITIES.items():
         folder = RES / f"mipmap-{density}"

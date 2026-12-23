@@ -182,6 +182,54 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".Icon_nekodark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nekodark"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Icon_nekolight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nekolight"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Icon_nekoflag"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nekoflag"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".Icon_nekoflagdark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nekoflagdark"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

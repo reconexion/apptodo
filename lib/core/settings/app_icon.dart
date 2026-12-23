@@ -15,7 +15,11 @@ enum AppIcon {
   gothic,
   fear,
   panda,
-  happy;
+  happy,
+  nekodark,
+  nekolight,
+  nekoflag,
+  nekoflagdark;
 
   String get preview => 'assets/icon/preview/$name.png';
 }

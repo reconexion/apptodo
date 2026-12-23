@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/audio/sfx_player.dart';
 import '../../../../core/haptics.dart';
 import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
 import '../../../tasks/domain/entities/task.dart';
 import '../../../tasks/domain/services/task_identity.dart';
 import '../../../tasks/presentation/viewmodels/tasks_view_model.dart';
@@ -170,10 +171,10 @@ class MissionsViewModel extends ChangeNotifier {
     notifyListeners();
 
     for (final p in finished) {
-      _sfx.play(Sfx.mission);
+      if (_settings.on(Flag.missionMusic)) _sfx.play(Sfx.mission);
       Haptics.heavyImpact();
       _settings.travel();
-      _celebrations.add(p);
+      if (_settings.on(Flag.celebrate)) _celebrations.add(p);
     }
   }
 

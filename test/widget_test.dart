@@ -453,11 +453,43 @@ void main() {
     settings.setFlag(Flag.categories, true);
     await _settle(tester);
     await _shot(tester, 'opt_minimal');
+    settings.resetOptions();
+    // Titulo propio, espacio, fondo liso y preguntar antes de borrar.
+    settings.setTitle('  Mi lista ');
+    settings.setPick(Pick.density, 0);
+    settings.setFlag(Flag.decor, false);
+    settings.setFlag(Flag.confirmDelete, true);
+    settings.setFlag(Flag.tags, false);
+    for (final f in Flag.home) {
+      settings.setFlag(f, false);
+    }
+    vm.selectAll();
+    await _settle(tester);
+    expect(find.text('Mi lista'), findsOneWidget);
+    for (final style in ['win95', 'nes']) {
+      theme.select(theme.available.firstWhere((p) => p.id == style));
+      await _settle(tester);
+      final before = vm.tasks.length;
+      if (style == 'nes') {
+        await tester.tap(find.byIcon(Icons.close).first);
+      } else {
+        await tester.drag(find.text('Comprar leche'), const Offset(-400, 0));
+      }
+      await _settle(tester);
+      expect(find.text('¿Borrar esta tarea?'), findsOneWidget);
+      await _shot(tester, 'confirm_$style');
+      await tester.tap(find.text('Conservar'));
+      await _settle(tester);
+      expect(vm.tasks, hasLength(before));
+      expect(find.text('Comprar leche'), findsOneWidget);
+    }
+    theme.select(theme.available.firstWhere((p) => p.id == 'black'));
     // Restablecer lo deja como venia.
     settings.resetOptions();
     await _settle(tester);
     expect(find.text('Misiones'), findsOneWidget);
     expect(settings.pick(Pick.textSize), 100);
+    expect(settings.title, isEmpty);
     openSettings(home());
     await _settle(tester);
     for (final (name, shot) in [

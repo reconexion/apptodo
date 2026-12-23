@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings.dart';
 import '../../../../core/settings/options.dart';
+import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/widgets/ui_kit.dart';
@@ -16,11 +17,13 @@ import '../../domain/entities/task.dart';
 import '../viewmodels/tasks_view_model.dart';
 import '../widgets/add_task_row.dart';
 import '../widgets/category_bar.dart';
+import '../widgets/confirm_delete.dart';
 import '../widgets/gothic_backdrop.dart';
 import '../widgets/orb_backdrop.dart';
 import '../widgets/quick_entry.dart';
 import '../widgets/retro/chassis.dart' as retro;
 import '../widgets/retro/task_tile.dart' as retro;
+import '../widgets/skin_backdrop.dart';
 import '../widgets/summary_card.dart';
 import '../widgets/task_tabs_sheet.dart';
 import '../widgets/top_bar.dart';
@@ -107,6 +110,9 @@ class _TasksPageState extends State<TasksPage> {
     final visible = vm.visibleTasks;
     final blank = !vm.loading && !vm.hasTabs && vm.tasks.isEmpty;
 
+    final decor = settings.on(Flag.decor);
+    final skyline = c.gothic && decor;
+
     final header = <Widget>[
       TopBar(
         searching: _searchOpen,
@@ -124,9 +130,9 @@ class _TasksPageState extends State<TasksPage> {
           onChanged: vm.search,
         ),
       ],
-      if (c.gothic) const GothicSkyline(),
+      if (skyline) const GothicSkyline(),
       if (settings.on(Flag.summary)) ...[
-        if (!c.gothic) const SizedBox(height: 16),
+        if (!skyline) const SizedBox(height: 16),
         SummaryCard(
           pending: vm.pending,
           total: vm.tasks.length,
@@ -176,7 +182,11 @@ class _TasksPageState extends State<TasksPage> {
             'visible': visible.length,
             'total': vm.tabTasks.length,
           }),
-          style: uiText(c, 18, color: c.inkDim),
+          style: uiText(
+            c,
+            18,
+            color: c.inkDim,
+          ).copyWith(backgroundColor: c.busy ? c.panel : null),
         ),
       ],
       const SizedBox(height: 20),
@@ -227,7 +237,9 @@ class _TasksPageState extends State<TasksPage> {
               padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + safeBottom),
               sliver: SliverList.separated(
                 itemCount: visible.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                separatorBuilder: (_, _) => SizedBox(
+                  height: const [4.0, 10.0, 18.0][settings.pick(Pick.density)],
+                ),
                 itemBuilder: (context, i) => _tile(context, vm, visible[i]),
               ),
             ),
@@ -257,8 +269,10 @@ class _TasksPageState extends State<TasksPage> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay.copyWith(statusBarColor: Colors.transparent),
         child: Scaffold(
-          body: c.flat
-              ? content
+          body: c.flat || !decor
+              ? ColoredBox(color: c.panel, child: content)
+              : c.skin != Skin.none
+              ? SkinBackdrop(child: content)
               : c.gothic
               ? GothicBackdrop(child: content)
               : c.xbox
@@ -272,7 +286,12 @@ class _TasksPageState extends State<TasksPage> {
   }
 
   Widget _tile(BuildContext context, TasksViewModel vm, Task task) {
-    final showTabs = vm.isAllSelected || task.tabIds.length > 1;
+    final settings = context.read<AppSettings>();
+    final showTabs =
+        settings.on(Flag.tags) && (vm.isAllSelected || task.tabIds.length > 1);
+    Future<bool> confirm() async =>
+        !settings.on(Flag.confirmDelete) ||
+        await confirmDelete(context, task.text);
     void toggle() => vm.toggle(task.id);
     void delete() => vm.remove(task.id);
     void editTabs() => showTaskTabsSheet(context, vm, task);
@@ -285,6 +304,7 @@ class _TasksPageState extends State<TasksPage> {
             showTabChips: showTabs,
             onToggle: toggle,
             onDelete: delete,
+            confirmDelete: confirm,
             onLongPress: editTabs,
           )
         : retro.TaskTile(
@@ -293,7 +313,9 @@ class _TasksPageState extends State<TasksPage> {
             tabs: vm.tabs,
             showTabChips: showTabs,
             onToggle: toggle,
-            onDelete: delete,
+            onDelete: () async {
+              if (await confirm()) delete();
+            },
             onLongPress: editTabs,
           );
   }
@@ -330,7 +352,6 @@ class _Notice extends StatelessWidget {
         ],
       ),
     );
-    // Sobre las siluetas negras del fondo gotico no se leeria.
-    return c.gothic ? UiPanel(child: body) : body;
+    return c.busy ? UiPanel(child: body) : body;
   }
 }

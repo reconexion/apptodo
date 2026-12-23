@@ -12,25 +12,34 @@ class AppFonts {
 
   static UiStyle _style = UiStyle.wii;
   static bool _xbox = false;
-  static bool _gothic = false;
+  static AppFont? _own;
   static AppFont? _choice = AppFont.jetbrains;
 
   static void use(AppPalette p, AppFont? choice) {
     _style = p.style;
     _xbox = p.xbox;
-    _gothic = p.gothic;
+    _own = title(p);
     _choice = choice;
   }
+
+  /// Letra del titulo en los estilos con marco propio; null en los demas.
+  static AppFont? title(AppPalette p) => p.gothic
+      ? AppFont.pirata
+      : AppFont.byId(switch (p.skin) {
+          Skin.none => null,
+          Skin.bevel => 'archivo',
+          Skin.cyber => 'audiowide',
+          Skin.paper => 'patrick',
+        });
 
   /// Etiquetas compactas: todo menos el retro con su letra original.
   static bool get _plain => _style == UiStyle.wii || _choice != null;
 
   static AppFont get body =>
       _choice ??
+      _own ??
       (_style != UiStyle.wii
           ? AppFont.vt323
-          : _gothic
-          ? AppFont.pirata
           : _xbox
           ? AppFont.archivo
           : AppFont.nunito);

@@ -38,6 +38,7 @@ class AppSettings extends ChangeNotifier {
   static const _muteKey = 'todoapp.muted';
   static const _placeKey = 'todoapp.catPlace';
   static const _catKey = 'todoapp.catMoves';
+  static const _titleKey = 'todoapp.title';
 
   final SharedPreferences _prefs;
   final SfxPlayer _sfx;
@@ -78,6 +79,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Titulo propio del inicio; vacio usa el de la app.
+  String get title => _prefs.getString(_titleKey) ?? '';
+
+  void setTitle(String value) {
+    final clean = value.trim();
+    if (clean == title) return;
+    _prefs.setString(_titleKey, clean);
+    notifyListeners();
+  }
+
   /// Regresa todos los [Flag] y [Pick] a su valor original.
   void resetOptions() {
     for (final f in Flag.values) {
@@ -86,6 +97,7 @@ class AppSettings extends ChangeNotifier {
     for (final p in Pick.values) {
       _prefs.remove(_pickKey(p));
     }
+    _prefs.remove(_titleKey);
     _applyOptions();
     notifyListeners();
   }

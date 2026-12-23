@@ -94,7 +94,9 @@ class _FocusBarState extends State<FocusBar> {
 
     // Ya enfocado no llama la atencion: tarjeta normal que se puede ocultar.
     final label = Text(
-      '${t.t('focus_now')} · ${_elapsed(t, now.since)}',
+      context.watch<AppSettings>().on(Flag.focusTime)
+          ? '${t.t('focus_now')} · ${_elapsed(t, now.since)}'
+          : t.t('focus_now'),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: uiLabel(c),

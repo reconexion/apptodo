@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -53,6 +55,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final TextEditingController _importText = TextEditingController();
   final TextEditingController _newTab = TextEditingController();
+  late final TextEditingController _title;
 
   _Section? _open;
   final _keys = {for (final s in _Section.values) s: GlobalKey()};
@@ -66,9 +69,16 @@ class _SettingsPageState extends State<SettingsPage> {
   TasksViewModel get _vm => context.read<TasksViewModel>();
 
   @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(text: context.read<AppSettings>().title);
+  }
+
+  @override
   void dispose() {
     _importText.dispose();
     _newTab.dispose();
+    _title.dispose();
     super.dispose();
   }
 
@@ -219,19 +229,36 @@ class _SettingsPageState extends State<SettingsPage> {
         t.t('settings_display'),
         '',
         () => [
+          _label(t.t('settings_home_title')),
+          UiField(
+            controller: _title,
+            hint: t.t('brand'),
+            maxLength: 24,
+            action: TextInputAction.done,
+            onChanged: settings.setTitle,
+          ),
           const PickTile(Pick.textSize),
+          const FlagTile(Flag.decor),
+          if (settings.on(Flag.decor)) const FlagTile(Flag.motion),
           const SizedBox(height: 10),
           _label(t.t('settings_show')),
           for (final f in Flag.home) ...[
             FlagTile(f),
-            if (f == Flag.focus && settings.on(f))
+            if (f == Flag.focus && settings.on(f)) ...[
               PickTile(Pick.focusColor, colors: QuickColors.samples),
+              const FlagTile(Flag.focusTime),
+            ],
           ],
           const PickTile(Pick.categoryNav),
           const PickTile(Pick.categoryMax),
           const PickTile(Pick.categoryColumns),
+          const SizedBox(height: 10),
+          _label(t.t('settings_list')),
           const PickTile(Pick.sort),
+          const PickTile(Pick.density),
+          const FlagTile(Flag.tags),
           const FlagTile(Flag.hideDone),
+          const FlagTile(Flag.confirmDelete),
           const FlagTile(Flag.openAll),
         ],
       ),
@@ -240,7 +267,20 @@ class _SettingsPageState extends State<SettingsPage> {
         Icons.palette_outlined,
         t.t('settings_theme'),
         theme.palette.label,
-        () => [_themes(theme)],
+        () => [
+          UiButton(
+            label: t.t('settings_theme_random'),
+            icon: Icons.casino_rounded,
+            onTap: () {
+              final others = theme.available
+                  .where((p) => p.id != theme.palette.id)
+                  .toList();
+              theme.select(others[Random().nextInt(others.length)]);
+            },
+          ),
+          const SizedBox(height: 14),
+          _themes(theme),
+        ],
       ),
       _section(
         _Section.font,
@@ -313,6 +353,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const FlagTile(Flag.quickOne),
           const FlagTile(Flag.quickHideDone),
           const FlagTile(Flag.quickSound),
+          const FlagTile(Flag.quickAwake),
         ],
       ),
       _section(
@@ -336,6 +377,8 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 20),
           const PickTile(Pick.volume),
+          const FlagTile(Flag.missionMusic),
+          const FlagTile(Flag.celebrate),
           const FlagTile(Flag.haptics),
           const SizedBox(height: 20),
           _label(t.t('settings_language')),
@@ -351,6 +394,7 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: Icons.restart_alt_rounded,
             onTap: () {
               settings.resetOptions();
+              _title.clear();
               _say(t.t('msg_reset'));
             },
           ),

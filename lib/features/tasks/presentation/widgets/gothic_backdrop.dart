@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/gloss.dart';
+import 'still.dart';
 
 /// Fondo gotico: papel blanco con castillos en ruinas abajo, enredaderas de
 /// espinas a los lados y globos aerostaticos negros que cruzan despacio.
@@ -27,7 +27,7 @@ class _GothicBackdropState extends State<GothicBackdrop>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (motionOff(context)) {
+    if (backdropStill(context)) {
       _drift.stop();
     } else if (!_drift.isAnimating) {
       _drift.repeat();

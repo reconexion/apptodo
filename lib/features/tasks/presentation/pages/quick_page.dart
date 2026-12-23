@@ -8,6 +8,7 @@ import '../../../../core/kaomoji/kanji.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings.dart';
 import '../../../../core/settings/options.dart';
+import '../../../../core/settings/screen_awake.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/ui_kit.dart';
 import '../../domain/entities/task.dart';
@@ -83,6 +84,12 @@ class _QuickPageState extends State<QuickPage> with TickerProviderStateMixin {
   double _hue = 0;
 
   @override
+  void initState() {
+    super.initState();
+    if (context.read<AppSettings>().on(Flag.quickAwake)) ScreenAwake.set(true);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final settings = context.read<AppSettings>();
@@ -108,6 +115,7 @@ class _QuickPageState extends State<QuickPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    ScreenAwake.set(false);
     _breath.dispose();
     _rgb.dispose();
     super.dispose();

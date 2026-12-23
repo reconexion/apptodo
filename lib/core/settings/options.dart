@@ -15,16 +15,24 @@ enum Flag {
   kanji(true),
   hideDone(false),
   openAll(false),
+  tags(true),
+  decor(true),
+  motion(true),
+  confirmDelete(false),
+  focusTime(true),
+  celebrate(true),
 
   // General.
   haptics(true),
+  missionMusic(true),
 
   // Modo rapido.
   quickRgb(false),
   quickCat(true),
   quickOne(false),
   quickHideDone(false),
-  quickSound(false);
+  quickSound(false),
+  quickAwake(false);
 
   const Flag(this.initial);
 
@@ -50,6 +58,7 @@ enum Pick {
   categoryColumns([1, 2], 2),
   categoryNav([0, 1, 2], 0),
   sort([0, 1, 2, 3], 0),
+  density([0, 1, 2], 1),
   volume([25, 50, 75, 100], 100),
   focusColor([0, 1, 2, 3, 4, 5], 5),
   catPlace([0, 1, 2, 3, 4, 5, 6, 7], 0),
@@ -74,6 +83,7 @@ enum Pick {
     categoryMax || quickMax => value == 0 ? t.t('opt_all') : '$value',
     categoryColumns => '$value',
     categoryNav => t.t('opt_nav_$value'),
+    density => t.t('opt_density_$value'),
     sort => t.t('opt_sort_$value'),
     catPlace =>
       value == 0

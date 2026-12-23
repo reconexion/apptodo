@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../core/kaomoji/kanji.dart';
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_font.dart';
+import '../../../../core/settings/app_settings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/ui_kit.dart';
@@ -24,7 +25,12 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final t = context.t;
-    final tab = isWii(context) && !c.flat && !c.xbox && !c.gothic;
+    final tab = isWii(context) && !c.flat && !c.xbox && !c.framed;
+
+    final own = context.watch<AppSettings>().title;
+    final font = AppFonts.title(c);
+    // Barra azul de ventana.
+    final bar = c.skin == Skin.bevel;
 
     final title = FittedBox(
       fit: BoxFit.scaleDown,
@@ -32,13 +38,18 @@ class TopBar extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            t.t('brand'),
-            style: c.gothic
-                ? uiText(c, 42, font: AppFont.pirata)
+            own.isEmpty ? t.t('brand') : own,
+            style: font != null
+                ? uiText(
+                    c,
+                    c.gothic ? 42 : 31,
+                    font: font,
+                    color: bar ? Colors.white : null,
+                  )
                 : uiText(c, 31, color: c.xbox ? c.accent : c.ink),
           ),
           const SizedBox(width: 8),
-          Kanji('予定', size: 13, color: c.inkFaint),
+          Kanji('予定', size: 13, color: bar ? Colors.white : c.inkFaint),
         ],
       ),
     );
@@ -53,6 +64,22 @@ class TopBar extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(18, 9, 44, 9),
                     child: title,
                   ),
+                )
+              : bar
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        c.accentDark,
+                        Color.lerp(c.accentDark, c.accentLight, 0.45)!,
+                      ],
+                    ),
+                  ),
+                  child: title,
                 )
               : title,
         ),

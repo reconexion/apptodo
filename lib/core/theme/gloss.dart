@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'app_palette.dart';
+import 'skin_frame.dart';
 import 'thorn_frame.dart';
 
 /// Pieza brillante estilo menu de consola: degradado vertical, borde
@@ -52,6 +54,13 @@ class Gloss extends StatelessWidget {
           border: Border.all(color: border ?? c.edge),
         ),
         child: child,
+      );
+    }
+
+    if (c.skin != Skin.none) {
+      return CustomPaint(
+        painter: SkinFrame(c, topColor, bottomColor, border ?? c.edge),
+        child: Padding(padding: padding, child: child),
       );
     }
 

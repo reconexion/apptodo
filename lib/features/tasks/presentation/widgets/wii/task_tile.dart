@@ -21,6 +21,7 @@ class TaskTile extends StatelessWidget {
     required this.tabs,
     required this.onToggle,
     required this.onDelete,
+    required this.confirmDelete,
     required this.onLongPress,
     this.showTabChips = false,
   });
@@ -36,6 +37,9 @@ class TaskTile extends StatelessWidget {
 
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+
+  /// Se consulta al deslizar; false la deja en su lugar.
+  final Future<bool> Function() confirmDelete;
   final VoidCallback onLongPress;
 
   @override
@@ -98,6 +102,7 @@ class TaskTile extends StatelessWidget {
     return Dismissible(
       key: ValueKey('task-${task.id}'),
       direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => confirmDelete(),
       onDismissed: (_) => onDelete(),
       background: Container(
         alignment: Alignment.centerRight,

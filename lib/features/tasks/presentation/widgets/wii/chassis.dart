@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_palette.dart';
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../core/theme/gloss.dart';
+import '../still.dart';
 
 /// Fondo estilo menu de consola: degradado claro, rayas horizontales
 /// finas y ondas que se mecen lentamente.
@@ -26,7 +26,7 @@ class _ChassisState extends State<Chassis> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (motionOff(context)) {
+    if (backdropStill(context)) {
       _wave.stop();
     } else if (!_wave.isAnimating) {
       _wave.repeat();

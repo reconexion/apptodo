@@ -102,7 +102,7 @@ class SummaryCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (wii && !c.flat && !c.xbox && !c.gothic)
+            if (wii && !c.flat && !c.xbox && !c.framed)
               StarBuddy(color: c.mascot, size: 56),
           ],
         ),

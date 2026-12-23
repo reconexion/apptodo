@@ -2,6 +2,7 @@ package com.example.apps
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -11,6 +12,7 @@ class MainActivity : FlutterActivity() {
     private val icons = listOf(
         "cat", "computer", "amber", "green", "blue", "white", "nyan", "anime",
         "simple", "gothic", "fear", "panda", "happy",
+        "nekodark", "nekolight", "nekoflag", "nekoflagdark",
     )
 
     /** Icono elegido que se aplica al salir de la app. */
@@ -18,6 +20,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todoapp/screen")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "awake") {
+                    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todoapp/icon")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
