@@ -20,6 +20,7 @@ enum Flag {
   haptics(true),
 
   // Modo rapido.
+  quickRgb(false),
   quickCat(true),
   quickOne(false),
   quickHideDone(false),
@@ -50,6 +51,7 @@ enum Pick {
   categoryNav([0, 1, 2], 0),
   sort([0, 1, 2, 3], 0),
   volume([25, 50, 75, 100], 100),
+  focusColor([0, 1, 2, 3, 4, 5], 5),
   catPlace([0, 1, 2, 3, 4, 5, 6, 7], 0),
   catSpeed([0, 1, 2], 1),
 
@@ -81,7 +83,7 @@ enum Pick {
     quickPace ||
     quickSpeed => t.t(const ['opt_slow', 'opt_normal', 'opt_fast'][value]),
     quickGlow => t.t(const ['opt_off', 'opt_soft', 'opt_strong'][value]),
-    quickColor => t.t('opt_color_$value'),
+    quickColor || focusColor => t.t('opt_color_$value'),
     quickClock => switch (value) {
       0 => t.t('opt_off'),
       1 => t.t('opt_clock_up'),

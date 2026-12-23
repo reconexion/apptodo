@@ -270,6 +270,21 @@ void main() {
     await tester.tap(find.byTooltip('Pasar a otra tarea'));
     await _settle(tester);
     expect(focus.now?.task.id, 7);
+    // Se puede ocultar y volver a ver.
+    await tester.tap(find.byTooltip('Ocultar'));
+    await _settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(FocusBar),
+        matching: find.text('comprar  leche'),
+      ),
+      findsNothing,
+    );
+    await _shot(tester, 'focus_hidden');
+    await tester.tap(find.bySemanticsLabel(RegExp('^Mostrar')));
+    await _settle(tester);
+    expect(focus.hidden, isFalse);
+    expect(find.text('comprar  leche'), findsOneWidget);
     // Sobrevive a cerrar la app.
     final saved = await SharedPreferences.getInstance();
     final reopened = FocusMode(saved, vm, missions);
@@ -288,6 +303,11 @@ void main() {
     await vm.toggle(4);
     expect(focus.now, isNull);
     await _settle(tester);
+    // Va hasta arriba, sobre el titulo.
+    expect(
+      tester.getBottomLeft(find.byType(FocusBar)).dy,
+      lessThan(tester.getTopLeft(find.text('Pendientes').first).dy),
+    );
     await tester.tap(find.text('¿En qué te enfocas?'));
     await _settle(tester);
     await _shot(tester, 'focus_sheet');
@@ -455,86 +475,101 @@ void main() {
     Navigator.of(tester.element(find.byType(SettingsPage))).pop();
     await _settle(tester);
 
-    // Modo rapido con otros ajustes: 3 tareas, meta 100 %, una a la vez.
-    final custom = home().read<QuickMode>();
+    // Modo rapido con otros ajustes: maximo 3, meta 100 %, una a la vez.
+    final quick = home().read<QuickMode>();
+    final normal = vm.tasks;
     settings.setPick(Pick.quickMax, 3);
     settings.setPick(Pick.quickGoal, 100);
     settings.setPick(Pick.quickColor, 2);
     settings.setPick(Pick.quickClock, 25);
     settings.setFlag(Flag.quickOne, true);
-    custom.start(vm.tasks);
+    for (final s in ['Uno', 'Dos', ' uno ', 'Tres', 'Cuatro']) {
+      quick.add(s);
+    }
+    expect(quick.tasks.map((t) => t.text), ['Uno', 'Dos', 'Tres']);
+    quick.start();
     await _settle(tester);
     await _settle(tester);
     await _shot(tester, 'opt_quick_custom');
-    final three = custom.progressOf(vm.tasks).tasks.map((t) => t.id).toList();
-    expect(three, hasLength(3));
-    await vm.toggle(three[0]);
-    await vm.toggle(three[1]);
-    expect(custom.leave(vm.tasks), isFalse);
-    await vm.toggle(three[2]);
-    expect(custom.leave(vm.tasks), isTrue);
-    for (final id in three) {
-      await vm.toggle(id);
-    }
+    quick.toggle(1);
+    quick.toggle(2);
+    expect(quick.leave(), isFalse);
+    quick.toggle(3);
+    expect(quick.leave(), isTrue);
+    expect(quick.tasks, isEmpty);
     settings.resetOptions();
     await _settle(tester);
     await _settle(tester);
 
-    // Modo rapido: 6 pendientes, se sale con 4 (60 % redondeado arriba).
-    final quick = home().read<QuickMode>();
+    // Se escriben antes de empezar; no salen las normales, y funciona
+    // aunque el modo normal este bloqueado.
+    settings.setAddMode(AddMode.locked);
     tester.view.physicalSize = const Size(960, 1700);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-    await _settle(tester);
-    vm.selectAll();
     openQuickSetup(home());
     await _settle(tester);
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.platformDispatcher.clearTextScaleFactorTestValue();
-    await _settle(tester);
-    // Sin elegir nada no se puede empezar.
+    for (final task in normal) {
+      expect(find.text(task.text), findsNothing);
+    }
+    // Sin escribir nada no se puede empezar.
     await tester.tap(find.text('Empezar'), warnIfMissed: false);
     await _settle(tester);
     expect(quick.active, isFalse);
-    // Con limite no deja elegir de mas.
+    for (final s in ['Barrer', 'Trapear', 'Lavar trastes', 'Sacar basura']) {
+      await tester.enterText(find.byType(TextField), s);
+      await tester.tap(find.text('Añadir'));
+      await _settle(tester);
+    }
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
     settings.setPick(Pick.quickMax, 3);
     await _settle(tester);
-    await tester.tap(find.text('Elegir todas'));
-    await _settle(tester);
-    expect(find.text('Elegidas: 3/3'), findsOneWidget);
-    await _shot(tester, 'quick_setup_max');
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Quitar tarea').last);
     settings.setPick(Pick.quickMax, 0);
     await _settle(tester);
-    // Una tarea escrita aqui queda elegida.
-    await tester.enterText(find.byType(TextField), 'Barrer');
-    await tester.tap(find.text('Añadir'));
-    await _settle(tester);
-    expect(find.text('Elegidas: 4'), findsOneWidget);
-    await _shot(tester, 'quick_setup');
-    await tester.tap(find.text('Barrer'));
-    await vm.remove(vm.tasks.firstWhere((t) => t.text == 'Barrer').id);
-    await _settle(tester);
-    await tester.tap(find.text('Elegir todas'));
+    expect(quick.tasks, hasLength(3));
+    for (final s in ['Tender cama', 'Regar', 'Cocinar']) {
+      quick.add(s);
+    }
     await _settle(tester);
     expect(find.text('Termina 4 de 6 para poder salir'), findsOneWidget);
+    await _shot(tester, 'quick_setup');
+    // Lo preparado sigue ahi al volver a abrir la app.
+    final prefs = await SharedPreferences.getInstance();
+    var again = QuickMode(prefs, SfxPlayer(), settings);
+    expect((again.active, again.tasks.length), (false, 6));
     await tester.tap(find.text('Empezar'));
     await _settle(tester);
     await _settle(tester);
     expect(find.byType(TasksPage), findsNothing);
     await _shot(tester, 'quick_black');
     final sounds = audio.where((c) => c.method == 'setSourceBytes').length;
-    final all = quick.progressOf(vm.tasks).tasks.map((t) => t.id).toList();
-    expect(all, hasLength(6));
-    // Al volver a abrir la app sigue activo.
-    final prefs = await SharedPreferences.getInstance();
-    expect(QuickMode(prefs, SfxPlayer(), settings).active, isTrue);
-    for (final id in all.take(3)) {
-      await vm.toggle(id);
+    for (final id in [1, 2, 3]) {
+      quick.toggle(id);
     }
+    again = QuickMode(prefs, SfxPlayer(), settings);
+    expect((again.active, again.progress.done), (true, 3));
     await _settle(tester);
     await tester.tap(find.text('Volver a la normalidad'));
     await _settle(tester);
-    expect(quick.leave(vm.tasks), isFalse);
+    expect(quick.leave(), isFalse);
     expect(find.byType(QuickPage), findsOneWidget);
+
+    // RGB: el color cambia solo; apagado se queda quieto.
+    Color bar() => tester
+        .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+        .color!;
+    final still = bar();
+    await _settle(tester);
+    expect(bar(), still);
+    settings.setFlag(Flag.quickRgb, true);
+    await _settle(tester);
+    final first = bar();
+    await _shot(tester, 'quick_rgb');
+    await tester.pump(const Duration(seconds: 3));
+    expect(bar(), isNot(first));
+    await _shot(tester, 'quick_rgb2');
     quick.setLight(true);
     tester.view.physicalSize = const Size(960, 1700);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
@@ -542,8 +577,11 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     await _settle(tester);
-    await _shot(tester, 'quick_white');
-    await vm.toggle(all[3]);
+    await _shot(tester, 'quick_rgb_white');
+    settings.setFlag(Flag.quickRgb, false);
+    await _settle(tester);
+    expect(bar(), QuickColors(0, light: true).red);
+    await tester.tap(find.text(quick.tasks[3].text));
     await _settle(tester);
     await _shot(tester, 'quick_free');
     expect(audio.where((c) => c.method == 'setSourceBytes').length, sounds);
@@ -552,9 +590,9 @@ void main() {
     await _settle(tester);
     expect(find.byType(QuickPage), findsNothing);
     expect(find.byType(TasksPage), findsOneWidget);
-    for (final id in all.take(4)) {
-      await vm.toggle(id);
-    }
+    // Las normales quedaron exactamente igual.
+    expect(vm.tasks, normal);
+    settings.setAddMode(AddMode.home);
     await _settle(tester);
 
     showCategoryColorSheet(home(), vm.tabs[1]);

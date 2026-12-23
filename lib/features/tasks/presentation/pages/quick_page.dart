@@ -12,7 +12,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/ui_kit.dart';
 import '../../domain/entities/task.dart';
 import '../viewmodels/quick_mode.dart';
-import '../viewmodels/tasks_view_model.dart';
 import '../widgets/ascii_cat.dart';
 import '../widgets/category_bar.dart';
 
@@ -21,8 +20,11 @@ class QuickColors {
   const QuickColors._(this.back, this.red, this.ink, this.dim, this.onRed);
 
   /// [index] es el valor de [Pick.quickColor].
-  factory QuickColors(int index, {required bool light}) {
-    final hue = _hues[index];
+  factory QuickColors(int index, {required bool light}) =>
+      QuickColors.hue(_hues[index], light: light);
+
+  /// Cualquier tono de 0 a 360 (modo RGB).
+  factory QuickColors.hue(double hue, {required bool light}) {
     Color at(double s, double l) => HSLColor.fromAHSL(1, hue, s, l).toColor();
     return light
         ? QuickColors._(
@@ -34,7 +36,7 @@ class QuickColors {
           )
         : QuickColors._(
             Colors.black,
-            at(1, 0.62),
+            readableOn(at(1, 0.62), Colors.black),
             at(1, 0.95),
             at(0.4, 0.63),
             at(1, 0.06),
@@ -65,13 +67,20 @@ class QuickPage extends StatefulWidget {
   State<QuickPage> createState() => _QuickPageState();
 }
 
-class _QuickPageState extends State<QuickPage>
-    with SingleTickerProviderStateMixin {
+class _QuickPageState extends State<QuickPage> with TickerProviderStateMixin {
   late final AnimationController _breath = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2600),
     value: 0.5,
   );
+
+  /// Modo RGB: recorre todos los tonos. Se redibuja solo cada 3 grados.
+  late final AnimationController _rgb = AnimationController(vsync: this)
+    ..addListener(() {
+      final hue = (_rgb.value * 120).floor() * 3.0;
+      if (hue != _hue) setState(() => _hue = hue);
+    });
+  double _hue = 0;
 
   @override
   void didChangeDependencies() {
@@ -86,11 +95,21 @@ class _QuickPageState extends State<QuickPage>
     } else if (!_breath.isAnimating) {
       _breath.repeat(reverse: true);
     }
+    _rgb.duration = Duration(
+      seconds: const [16, 9, 5][settings.pick(Pick.quickPace)],
+    );
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !settings.on(Flag.quickRgb)) {
+      _rgb.stop();
+    } else if (!_rgb.isAnimating) {
+      _rgb.repeat();
+    }
   }
 
   @override
   void dispose() {
     _breath.dispose();
+    _rgb.dispose();
     super.dispose();
   }
 
@@ -98,14 +117,16 @@ class _QuickPageState extends State<QuickPage>
   Widget build(BuildContext context) {
     final t = context.t;
     final p = context.palette;
-    final vm = context.watch<TasksViewModel>();
     final quick = context.watch<QuickMode>();
     final settings = context.watch<AppSettings>();
     final glow = const [0.0, 1.0, 1.7][settings.pick(Pick.quickGlow)];
     final clock = settings.pick(Pick.quickClock);
-    final c = QuickColors(settings.pick(Pick.quickColor), light: quick.light);
-    final progress = quick.progressOf(vm.tasks);
-    final free = !vm.loading && progress.canLeave;
+    final rgb = settings.on(Flag.quickRgb);
+    final c = rgb
+        ? QuickColors.hue(_hue, light: quick.light)
+        : QuickColors(settings.pick(Pick.quickColor), light: quick.light);
+    final progress = quick.progress;
+    final free = progress.canLeave;
 
     // Lo que se ve en la lista; las ocultas siguen contando.
     var shown = progress.tasks;
@@ -114,9 +135,7 @@ class _QuickPageState extends State<QuickPage>
     }
     if (settings.on(Flag.quickOne)) shown = shown.take(1).toList();
 
-    final status = vm.loading
-        ? ''
-        : free
+    final status = free
         ? t.t('quick_free')
         : t.t(progress.missing == 1 ? 'quick_missing_one' : 'quick_missing', {
             'count': progress.missing,
@@ -222,14 +241,21 @@ class _QuickPageState extends State<QuickPage>
                           padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                           children: [
                             header,
-                            for (final task in shown)
+                            for (final (i, task) in shown.indexed)
                               Padding(
                                 key: ValueKey(task.id),
                                 padding: const EdgeInsets.only(bottom: 10),
                                 child: _QuickTile(
                                   task: task,
-                                  colors: c,
-                                  onTap: () => vm.toggle(task.id),
+                                  // Cada una va un poco adelante: la
+                                  // luz baja como ola.
+                                  colors: rgb
+                                      ? QuickColors.hue(
+                                          (_hue + (i + 1) * 30) % 360,
+                                          light: quick.light,
+                                        )
+                                      : c,
+                                  onTap: () => quick.toggle(task.id),
                                 ),
                               ),
                           ],
@@ -247,9 +273,7 @@ class _QuickPageState extends State<QuickPage>
                             ),
                             const SizedBox(height: 10),
                             FilledButton.icon(
-                              onPressed: free
-                                  ? () => quick.leave(vm.tasks)
-                                  : null,
+                              onPressed: free ? quick.leave : null,
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size.fromHeight(52),
                                 backgroundColor: c.red,

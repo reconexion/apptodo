@@ -1,18 +1,22 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/settings/app_settings.dart';
+import '../../../../core/settings/options.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/gloss.dart';
 import '../../../../core/widgets/ui_kit.dart';
+import '../../../tasks/presentation/pages/quick_page.dart';
 import '../../../tasks/presentation/viewmodels/tasks_view_model.dart';
 import '../viewmodels/focus_mode.dart';
 import '../viewmodels/missions_view_model.dart';
 
-/// Barra fija de abajo: dice que se esta haciendo en este momento. Sin nada
-/// elegido, invita a elegirlo.
+/// Fijo hasta arriba. Sin nada elegido es un boton encendido para elegir;
+/// ya enfocado, una tarjeta discreta con lo que se esta haciendo.
 class FocusBar extends StatefulWidget {
   const FocusBar({super.key});
 
@@ -54,21 +58,61 @@ class _FocusBarState extends State<FocusBar> {
     context.watch<MissionsViewModel>();
     final focus = context.watch<FocusMode>();
     final now = focus.now;
+    final color = QuickColors(
+      context.watch<AppSettings>().pick(Pick.focusColor),
+      light: false,
+    ).red;
+    final ink = _inkOn(color);
 
     if (now == null) {
       return Semantics(
         button: true,
         child: Pressable(
-          pressedScale: 0.97,
+          pressedScale: 0.96,
           onTap: () => showFocusSheet(context),
+          child: _Neon(
+            color: color,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.center_focus_strong_rounded, color: ink),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    t.t('focus_pick'),
+                    textAlign: TextAlign.center,
+                    style: uiText(c, 22, color: ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Ya enfocado no llama la atencion: tarjeta normal que se puede ocultar.
+    final label = Text(
+      '${t.t('focus_now')} · ${_elapsed(t, now.since)}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: uiLabel(c),
+    );
+
+    if (focus.hidden) {
+      return Semantics(
+        button: true,
+        label: t.t('focus_show'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => focus.setHidden(false),
           child: UiPanel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
             child: Row(
               children: [
-                Icon(Icons.center_focus_weak_rounded, color: c.accent),
-                const SizedBox(width: 12),
-                Expanded(child: Text(t.t('focus_pick'), style: uiText(c, 20))),
-                Icon(Icons.expand_less, color: c.inkFaint),
+                Expanded(child: label),
+                Icon(Icons.visibility_rounded, size: 20, color: c.inkDim),
               ],
             ),
           ),
@@ -79,84 +123,79 @@ class _FocusBarState extends State<FocusBar> {
     final mission = now.mission;
     final canSkip = mission != null && mission.pending.length > 1;
 
+    Widget action(String key, IconData icon, VoidCallback onTap) => IconButton(
+      tooltip: t.t(key),
+      onPressed: onTap,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 20, color: c.inkDim),
+    );
+
     return UiPanel(
-      highlight: true,
-      padding: const EdgeInsets.fromLTRB(10, 8, 6, 10),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 4, 6, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _DoneButton(onTap: () => tasks.toggle(now.task.id)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => showFocusSheet(context),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${t.t('focus_now')} · ${_elapsed(t, now.since)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: uiLabel(c),
+          Row(
+            children: [
+              Expanded(child: label),
+              if (canSkip)
+                action('focus_skip', Icons.skip_next_rounded, focus.skip),
+              action(
+                'focus_hide',
+                Icons.visibility_off_rounded,
+                () => focus.setHidden(true),
+              ),
+              action('focus_stop', Icons.close_rounded, focus.stop),
+            ],
+          ),
+          Row(
+            children: [
+              Semantics(
+                button: true,
+                label: t.t('focus_done'),
+                child: Pressable(
+                  onTap: () => tasks.toggle(now.task.id),
+                  child: SizedBox(
+                    width: 36,
+                    height: 44,
+                    child: Icon(
+                      Icons.radio_button_unchecked_rounded,
+                      size: 28,
+                      color: c.inkDim,
+                    ),
                   ),
-                  const SizedBox(height: 3),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: SizedBox(
-                      key: ValueKey(now.task.id),
-                      width: double.infinity,
-                      child: Text(
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => showFocusSheet(context),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
                         now.task.text,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: uiText(c, 23),
+                        style: uiText(c, 21),
                       ),
-                    ),
-                  ),
-                  if (mission != null) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(Icons.flag_rounded, size: 16, color: c.inkDim),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            mission.mission.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: uiText(c, 17, color: c.inkDim),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
+                      if (mission != null) ...[
+                        const SizedBox(height: 3),
                         Text(
+                          '${mission.mission.title} · '
                           '${mission.done}/${mission.total}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: uiText(c, 17, color: c.inkDim),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 5),
-                    UiMeter(ratio: mission.ratio, height: 7),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 2),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: t.t('focus_stop'),
-                onPressed: focus.stop,
-                icon: Icon(Icons.close_rounded, color: c.inkDim),
-              ),
-              if (canSkip)
-                IconButton(
-                  tooltip: t.t('focus_skip'),
-                  onPressed: focus.skip,
-                  icon: Icon(Icons.skip_next_rounded, color: c.inkDim),
+                    ],
+                  ),
                 ),
+              ),
+              const SizedBox(width: 8),
             ],
           ),
         ],
@@ -165,82 +204,83 @@ class _FocusBarState extends State<FocusBar> {
   }
 }
 
-/// Palomita con un aro que late mientras se trabaja en la tarea.
-class _DoneButton extends StatefulWidget {
-  const _DoneButton({required this.onTap});
+/// Negro o blanco, el que tenga mas contraste sobre [color].
+Color _inkOn(Color color) =>
+    color.computeLuminance() > 0.18 ? Colors.black : Colors.white;
 
-  final VoidCallback onTap;
+/// Fondo de un solo color encendido, como luz RGB fija: el halo respira y
+/// un brillo lo recorre. Igual en todos los temas, para que resalte.
+class _Neon extends StatefulWidget {
+  const _Neon({
+    required this.color,
+    required this.padding,
+    required this.child,
+  });
+
+  final Color color;
+  final EdgeInsets padding;
+  final Widget child;
 
   @override
-  State<_DoneButton> createState() => _DoneButtonState();
+  State<_Neon> createState() => _NeonState();
 }
 
-class _DoneButtonState extends State<_DoneButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
+class _NeonState extends State<_Neon> with SingleTickerProviderStateMixin {
+  late final AnimationController _light = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: const Duration(milliseconds: 3200),
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (motionOff(context)) {
-      _pulse.stop();
-    } else if (!_pulse.isAnimating) {
-      _pulse.repeat();
+      _light.stop();
+    } else if (!_light.isAnimating) {
+      _light.repeat();
     }
   }
 
   @override
   void dispose() {
-    _pulse.dispose();
+    _light.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.palette;
+    final color = widget.color;
+    // El brillo se aleja del color de la letra para no taparla.
+    final away = _inkOn(color) == Colors.black ? Colors.white : Colors.black;
+    final shine = Color.lerp(color, away, 0.4)!;
+    final radius = BorderRadius.circular(context.palette.corner(22));
 
-    return Semantics(
-      button: true,
-      label: context.t.t('focus_done'),
-      child: Pressable(
-        onTap: widget.onTap,
-        child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: _pulse,
-                  builder: (context, _) => Container(
-                    width: 36 + 16 * _pulse.value,
-                    height: 36 + 16 * _pulse.value,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        width: 2,
-                        color: c.accent.withValues(alpha: 1 - _pulse.value),
-                      ),
-                    ),
-                  ),
-                ),
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _light,
+        builder: (context, child) {
+          final v = _light.value;
+          final breath = 0.5 + 0.5 * math.sin(v * 2 * math.pi);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              gradient: LinearGradient(
+                begin: Alignment(-4 + 6 * v, -0.4),
+                end: Alignment(-2 + 6 * v, 0.4),
+                colors: [color, shine, color],
               ),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: c.accent,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.35 + 0.4 * breath),
+                  blurRadius: 8 + 10 * breath,
+                  spreadRadius: 1.5 * breath,
                 ),
-                child: Icon(Icons.check_rounded, size: 22, color: c.onAccent),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+            child: child,
+          );
+        },
+        child: Padding(padding: widget.padding, child: widget.child),
       ),
     );
   }

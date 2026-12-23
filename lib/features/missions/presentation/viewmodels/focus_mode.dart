@@ -15,6 +15,7 @@ typedef FocusNow = ({Task task, MissionProgress? mission, DateTime since});
 /// siguiente tarea pendiente; termina al completarse o borrarse.
 class FocusMode extends ChangeNotifier {
   FocusMode(this._prefs, this._tasks, this._missions) {
+    _hidden = _prefs.getBool(_hiddenKey) ?? false;
     final raw = _prefs.getString(_key);
     if (raw != null) {
       try {
@@ -33,6 +34,7 @@ class FocusMode extends ChangeNotifier {
   }
 
   static const _key = 'todoapp.focus';
+  static const _hiddenKey = 'todoapp.focusHidden';
 
   final SharedPreferences _prefs;
   final TasksViewModel _tasks;
@@ -43,6 +45,19 @@ class FocusMode extends ChangeNotifier {
   DateTime? _since;
 
   int? get missionId => _missionId;
+
+  late bool _hidden;
+
+  /// Encogido a un renglon que no dice en que se esta trabajando.
+  bool get hidden => _hidden;
+
+  void setHidden(bool value) {
+    if (value == _hidden) return;
+    _hidden = value;
+    _prefs.setBool(_hiddenKey, value);
+    Haptics.selectionClick();
+    notifyListeners();
+  }
 
   FocusNow? get now {
     final since = _since;

@@ -222,7 +222,11 @@ class _SettingsPageState extends State<SettingsPage> {
           const PickTile(Pick.textSize),
           const SizedBox(height: 10),
           _label(t.t('settings_show')),
-          for (final f in Flag.home) FlagTile(f),
+          for (final f in Flag.home) ...[
+            FlagTile(f),
+            if (f == Flag.focus && settings.on(f))
+              PickTile(Pick.focusColor, colors: QuickColors.samples),
+          ],
           const PickTile(Pick.categoryNav),
           const PickTile(Pick.categoryMax),
           const PickTile(Pick.categoryColumns),
@@ -290,7 +294,9 @@ class _SettingsPageState extends State<SettingsPage> {
         () => [
           const PickTile(Pick.quickGoal),
           const PickTile(Pick.quickMax),
-          PickTile(Pick.quickColor, colors: QuickColors.samples),
+          const FlagTile(Flag.quickRgb),
+          if (!settings.on(Flag.quickRgb))
+            PickTile(Pick.quickColor, colors: QuickColors.samples),
           const SizedBox(height: 10),
           _label(t.t('quick_background')),
           UiChoice<bool>(

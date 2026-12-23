@@ -146,9 +146,7 @@ class _TasksPageState extends State<TasksPage> {
         const SizedBox(height: 12),
         const MissionsEntry(),
       ],
-      if (settings.on(Flag.quick) &&
-          !blank &&
-          (vm.pending > 0 || !settings.locked)) ...[
+      if (settings.on(Flag.quick)) ...[
         const SizedBox(height: 12),
         const QuickEntry(),
       ],
@@ -210,54 +208,49 @@ class _TasksPageState extends State<TasksPage> {
         settings.on(Flag.focus) &&
         vm.pending > 0 &&
         MediaQuery.viewInsetsOf(context).bottom == 0;
-    final list = SafeArea(
-      bottom: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: CustomScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: header,
-                  ),
+    final list = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: header,
                 ),
               ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  0,
-                  16,
-                  24 + (focusBar ? 0 : safeBottom),
-                ),
-                sliver: SliverList.separated(
-                  itemCount: visible.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) => _tile(context, vm, visible[i]),
-                ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + safeBottom),
+              sliver: SliverList.separated(
+                itemCount: visible.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, i) => _tile(context, vm, visible[i]),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
 
-    final content = Column(
-      children: [
-        Expanded(child: list),
-        if (focusBar)
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 6, 16, 12 + safeBottom),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 488),
-              child: const FocusBar(),
+    final content = SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          if (focusBar)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 488),
+                child: const FocusBar(),
+              ),
             ),
-          ),
-      ],
+          Expanded(child: list),
+        ],
+      ),
     );
 
     return MissionCelebrationHost(

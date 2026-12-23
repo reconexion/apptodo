@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/audio/sfx_player.dart';
+import '../../../../core/haptics.dart';
 import '../../../../core/settings/app_settings.dart';
 import '../../../../core/settings/options.dart';
+import '../../data/models/task_model.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/services/task_identity.dart';
 
 /// Avance de una sesion rapida.
 class QuickProgress {
@@ -27,8 +30,10 @@ class QuickProgress {
   bool get canLeave => missing == 0;
 }
 
-/// Modo de tareas rapidas: un grupo fijo de pendientes del que no se sale
-/// hasta terminar la meta (60 % si no se cambia). Se guarda, asi que cerrar la app no lo quita.
+/// Modo de tareas rapidas: se escriben antes de empezar y no se sale hasta
+/// terminar la meta (60 % si no se cambia). Son aparte de las normales: ni
+/// se traen de alla ni aparecen alla, y al salir se descartan. Todo se
+/// guarda, asi que cerrar la app no lo quita.
 class QuickMode extends ChangeNotifier {
   QuickMode(this._prefs, this._sfx, this._settings) {
     _light = _prefs.getBool(_lightKey) ?? false;
@@ -36,11 +41,17 @@ class QuickMode extends ChangeNotifier {
     if (raw != null) {
       try {
         final json = jsonDecode(raw) as Map<String, dynamic>;
-        _ids = {for (final id in json['ids'] as List) (id as num).toInt()};
-        _startedAt = DateTime.fromMillisecondsSinceEpoch(json['start'] as int);
+        _tasks = [
+          for (final t in json['tasks'] as List)
+            TaskModel.fromJson(t as Map<String, dynamic>, 0),
+        ];
+        final start = json['start'] as int?;
+        _startedAt = start == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(start);
       } catch (_) {
-        // Sesion ilegible: se abre la app normal.
-        _ids = const {};
+        // Ilegible, o de cuando usaba tareas normales: se abre la app normal.
+        _tasks = const [];
         _startedAt = null;
       }
     }
@@ -53,12 +64,21 @@ class QuickMode extends ChangeNotifier {
   final SharedPreferences _prefs;
   final SfxPlayer _sfx;
   final AppSettings _settings;
-  Set<int> _ids = const {};
+  List<Task> _tasks = const [];
   DateTime? _startedAt;
   late bool _light;
 
+  /// Las que se preparan, o las de la sesion si ya empezo.
+  List<Task> get tasks => _tasks;
+
   bool get active => _startedAt != null;
   DateTime? get startedAt => _startedAt;
+
+  /// Ya no cabe otra segun [Pick.quickMax].
+  bool get full {
+    final max = _settings.pick(Pick.quickMax);
+    return max > 0 && _tasks.length >= max;
+  }
 
   /// Fondo blanco en vez de negro.
   bool get light => _light;
@@ -70,43 +90,74 @@ class QuickMode extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Las tareas borradas dejan de contar.
-  QuickProgress progressOf(List<Task> tasks) => QuickProgress(
-    tasks.where((t) => _ids.contains(t.id)).toList(),
-    _settings.pick(Pick.quickGoal),
-  );
+  QuickProgress get progress =>
+      QuickProgress(_tasks, _settings.pick(Pick.quickGoal));
 
-  /// Las pendientes de [tasks] que entrarian a la sesion.
-  List<Task> selectFrom(Iterable<Task> tasks) {
-    final max = _settings.pick(Pick.quickMax);
-    final pending = tasks.where((t) => !t.done);
-    return (max == 0 ? pending : pending.take(max)).toList();
+  /// Solo antes de empezar. Una repetida no se agrega dos veces.
+  void add(String text) {
+    final clean = text.trim();
+    if (active || full || clean.isEmpty) return;
+    if (_tasks.any((t) => taskKey(t.text) == taskKey(clean))) return;
+    final id = _tasks.fold(0, (m, t) => t.id > m ? t.id : m) + 1;
+    _tasks = [..._tasks, Task(id: id, text: clean)];
+    _sfx.play(Sfx.add);
+    Haptics.selectionClick();
+    _save();
   }
 
-  void start(Iterable<Task> tasks) {
-    final ids = {for (final t in selectFrom(tasks)) t.id};
-    if (ids.isEmpty) return;
-    _ids = ids;
+  void remove(int id) {
+    if (active) return;
+    _tasks = _tasks.where((t) => t.id != id).toList();
+    Haptics.selectionClick();
+    _save();
+  }
+
+  void clear() {
+    if (active) return;
+    _tasks = const [];
+    _save();
+  }
+
+  void toggle(int id) {
+    if (!active) return;
+    final wasDone = _tasks.firstWhere((t) => t.id == id).done;
+    _tasks = [
+      for (final t in _tasks) t.id == id ? t.copyWith(done: !t.done) : t,
+    ];
+    _sfx.play(wasDone ? Sfx.undone : Sfx.done);
+    Haptics.lightImpact();
+    _save();
+  }
+
+  void start() {
+    if (active || _tasks.isEmpty) return;
     _startedAt = DateTime.now();
     _sfx.hushed = !_settings.on(Flag.quickSound);
-    _prefs.setString(
-      _sessionKey,
-      jsonEncode({
-        'ids': ids.toList(),
-        'start': _startedAt!.millisecondsSinceEpoch,
-      }),
-    );
-    notifyListeners();
+    _save();
   }
 
-  /// Vuelve a la normalidad solo si ya se cumplio la meta de [tasks].
-  bool leave(List<Task> tasks) {
-    if (!progressOf(tasks).canLeave) return false;
-    _ids = const {};
+  /// Vuelve a la normalidad solo si ya se cumplio la meta.
+  bool leave() {
+    if (!active || !progress.canLeave) return false;
+    _tasks = const [];
     _startedAt = null;
     _sfx.hushed = false;
-    _prefs.remove(_sessionKey);
-    notifyListeners();
+    _save();
     return true;
+  }
+
+  void _save() {
+    if (_tasks.isEmpty) {
+      _prefs.remove(_sessionKey);
+    } else {
+      _prefs.setString(
+        _sessionKey,
+        jsonEncode({
+          'tasks': [for (final t in _tasks) TaskModel.fromEntity(t).toJson()],
+          'start': _startedAt?.millisecondsSinceEpoch,
+        }),
+      );
+    }
+    notifyListeners();
   }
 }
