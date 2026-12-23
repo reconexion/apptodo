@@ -170,6 +170,18 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".Icon_happy"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_happy"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

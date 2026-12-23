@@ -32,6 +32,7 @@ ICONS = {
     "gothic": ("assets/gotico.jpg", None),
     "fear": ("assets/icon/miedo.jpg", None),
     "panda": ("assets/icon/panda.jpg", None),
+    "happy": ("assets/icon/iconozzz.jpg", None),
 }
 DEFAULT = "cat"
 
@@ -43,7 +44,12 @@ BOX = {
     "gothic": (0, 10, 736, 746),
     "fear": (3, 0, 732, 729),
     "panda": (66, 12, 566, 512),
+    "happy": (5, 3, 295, 293),
 }
+
+# Radio de las esquinas (sobre el ancho) de imagenes que ya vienen
+# recortadas: lo de afuera se rellena con el color de la orilla.
+CORNERS = {"happy": 0.21}
 
 
 def adaptive(img):
@@ -62,6 +68,19 @@ def adaptive(img):
     out.paste(wide, (0, pad))
     out.paste(wide.crop((0, end, size, inner)).resize((size, pad)), (0, pad + inner))
     return out
+
+
+def fill_corners(img, ratio):
+    img = img.convert("RGB")
+    px, n = img.load(), img.width
+    r = n * ratio
+    for y in range(n):
+        dy = max(r - y, y - (n - 1 - r), 0)
+        inset = int(r - max(r * r - dy * dy, 0) ** 0.5) + 3 if dy else 0
+        for x in range(inset):
+            px[x, y] = px[inset, y]
+            px[n - 1 - x, y] = px[n - 1 - inset, y]
+    return img
 
 
 def rounded(img, size):
@@ -87,6 +106,8 @@ for name, (source, layer) in ICONS.items():
         image = image.crop(BOX[name])
     cut = int(image.width * CROP.get(name, 0))
     image = image.crop((cut, cut, image.width - cut, image.height - cut))
+    if name in CORNERS:
+        image = fill_corners(image, CORNERS[name])
     full = Image.open(ROOT / layer).convert("RGB") if layer else adaptive(image)
     res = "ic_launcher" if name == DEFAULT else f"ic_launcher_{name}"
     for density, scale in DENSITIES.items():

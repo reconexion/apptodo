@@ -14,7 +14,8 @@ enum AppIcon {
   simple,
   gothic,
   fear,
-  panda;
+  panda,
+  happy;
 
   String get preview => 'assets/icon/preview/$name.png';
 }
